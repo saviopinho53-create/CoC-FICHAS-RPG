@@ -657,20 +657,21 @@ input:focus, select:focus, textarea:focus {
 
 .skills-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
-  gap: 0.45rem;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 0.5rem;
 }
 
 .skill-row {
   background: var(--bg-card);
   border: 1px solid var(--border-ink);
   border-radius: 4px;
-  padding: 0.38rem 0.55rem;
+  padding: 0.42rem 0.6rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.5rem;
   font-size: 0.9rem;
+  min-width: 0;
 }
 
 .skill-row.occ-skill {
@@ -681,8 +682,8 @@ input:focus, select:focus, textarea:focus {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 110px;
 }
 
 .skill-name-wrap span {
@@ -694,12 +695,16 @@ input:focus, select:focus, textarea:focus {
 .skill-vals {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
+  flex-shrink: 0;
 }
 
+.skill-vals input[type="text"],
 .skill-vals input[type="number"] {
-  width: 54px;
-  padding: 0.18rem 0.25rem;
+  width: 52px;
+  min-width: 52px;
+  flex-shrink: 0;
+  padding: 0.2rem 0.25rem;
   text-align: center;
   font-weight: 700;
   margin-top: 0;
