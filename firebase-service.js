@@ -1,5 +1,6 @@
 /* ==========================================================================
    SERVIÇO FIREBASE (AUTHENTICATION + FIRESTORE) — DOSSIÊ ARCANO CoC 7e
+   Configurado para o projeto: coc7e-fichas-rpg
    ========================================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
@@ -77,11 +78,10 @@ window.FirebaseService = {
       const data = snap.data();
       App.state.investigators = data.investigators || [];
       App.state.customMonsters = data.customMonsters || [];
-      App.saveState(true); // atualiza cache local sem reenviar ao Firestore
+      App.saveState(true);
       App.renderInvestigatorList();
       App.renderBestiary();
     } else if (App.state.investigators.length > 0) {
-      // Se havia fichas criadas offline antes do login, sobe para a conta agora
       await this.saveUserData(uid, {
         investigators: App.state.investigators,
         customMonsters: App.state.customMonsters
