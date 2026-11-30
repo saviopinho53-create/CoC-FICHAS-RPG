@@ -1048,9 +1048,7 @@ const App = {
   copyInviteLink(campId) {
     const link = this.getCampaignInviteLink(campId);
     navigator.clipboard.writeText(link).then(() => {
-      alert("Link de convite copiado! Envie aos jogadores:
-
-" + link);
+      alert(`Link de convite copiado! Envie aos jogadores:\n\n${link}`);
     }).catch(() => {
       prompt("Copie o link de convite abaixo:", link);
     });
