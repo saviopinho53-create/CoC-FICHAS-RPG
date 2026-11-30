@@ -154,7 +154,6 @@ const App = {
   },
 
   /* ==================== CÁLCULOS & ENTRADA NUMÉRICA LIVRE ==================== */
-  // Retorna null quando o campo está vazio para permitir apagar tudo sem preencher sozinho
   readDigitsOnly(raw) {
     const clean = String(raw ?? "").replace(/\D+/g, "");
     return clean === "" ? null : parseInt(clean, 10);
@@ -237,7 +236,13 @@ const App = {
       let baseVal = s.base;
       if (baseVal === "HALF_DES") baseVal = this.half(attrs.DES);
       if (baseVal === "EDU") baseVal = attrs.EDU;
-      skills[s.name] = { value: baseVal, base: baseVal, checked: false };
+      skills[s.name] = {
+        value: baseVal,
+        base: baseVal,
+        occSpent: 0,
+        intSpent: 0,
+        checked: false
+      };
     });
 
     this.state.wizard = {
@@ -339,12 +344,12 @@ const App = {
     const w = this.state.wizard.data;
     if (w.skills["Esquivar"]) {
       const nb = this.half(w.attrs.DES);
-      if (w.skills["Esquivar"].value === w.skills["Esquivar"].base) w.skills["Esquivar"].value = nb;
       w.skills["Esquivar"].base = nb;
+      w.skills["Esquivar"].value = Math.min(99, nb + (w.skills["Esquivar"].occSpent || 0) + (w.skills["Esquivar"].intSpent || 0));
     }
     if (w.skills["Língua (Nativa)"]) {
-      if (w.skills["Língua (Nativa)"].value === w.skills["Língua (Nativa)"].base) w.skills["Língua (Nativa)"].value = w.attrs.EDU;
       w.skills["Língua (Nativa)"].base = w.attrs.EDU;
+      w.skills["Língua (Nativa)"].value = Math.min(99, w.attrs.EDU + (w.skills["Língua (Nativa)"].occSpent || 0) + (w.skills["Língua (Nativa)"].intSpent || 0));
     }
   },
 
@@ -384,15 +389,27 @@ const App = {
     this.state.wizard.data.luck = parsed === null ? 0 : parsed;
   },
 
-  onWizardSkillLive(encodedName, inputEl) {
+  onWizardSkillPoolLive(encodedName, pool, inputEl) {
     if (!this.state.wizard) return;
     const name = decodeURIComponent(encodedName);
     const sk = this.state.wizard.data.skills[name];
     if (!sk) return;
     const parsed = this.readDigitsOnly(inputEl.value);
-    sk.value = parsed === null ? 0 : parsed;
+    const pts = parsed === null ? 0 : Math.max(0, parsed);
+
+    if (pool === "occ") {
+      sk.occSpent = pts;
+    } else {
+      sk.intSpent = pts;
+    }
+
+    const total = Math.min(99, (sk.base || 0) + (sk.occSpent || 0) + (sk.intSpent || 0));
+    sk.value = total;
+
+    const totalEl = document.getElementById("wtotal-" + encodedName);
     const fracEl = document.getElementById("wfrac-" + encodedName);
-    if (fracEl) fracEl.textContent = `${this.half(sk.value)}/${this.fifth(sk.value)}`;
+    if (totalEl) totalEl.textContent = `${total}%`;
+    if (fracEl) fracEl.textContent = `${this.half(total)}/${this.fifth(total)}`;
     this.updateWizardPointsSummary();
   },
 
@@ -426,19 +443,25 @@ const App = {
   updateWizardPointsSummary() {
     if (!this.state.wizard || this.state.wizard.step !== 3) return;
     const w = this.state.wizard.data;
-    const occ = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+    const occMax = this.calcOccPointsMax(w.occupationId, w.attrs);
+    const intMax = w.attrs.INT * 2;
     let occUsed = 0;
     let intUsed = 0;
     Object.keys(w.skills).forEach(name => {
       const sk = w.skills[name];
-      const delta = Math.max(0, sk.value - sk.base);
-      if (occ.skills.includes(name) || name === "Nível de Crédito") occUsed += delta;
-      else intUsed += delta;
+      occUsed += Number(sk.occSpent) || 0;
+      intUsed += Number(sk.intSpent) || 0;
     });
     const occUsedEl = document.getElementById("w-occ-used");
     const intUsedEl = document.getElementById("w-int-used");
-    if (occUsedEl) occUsedEl.textContent = occUsed;
-    if (intUsedEl) intUsedEl.textContent = intUsed;
+    if (occUsedEl) {
+      occUsedEl.textContent = occUsed;
+      occUsedEl.style.color = occUsed > occMax ? "var(--accent-crimson)" : "";
+    }
+    if (intUsedEl) {
+      intUsedEl.textContent = intUsed;
+      intUsedEl.style.color = intUsed > intMax ? "var(--accent-crimson)" : "";
+    }
   },
 
   getAgeRuleSummary(age) {
@@ -580,9 +603,11 @@ const App = {
       let intUsed = 0;
       Object.keys(w.skills).forEach(name => {
         const sk = w.skills[name];
-        const delta = Math.max(0, sk.value - sk.base);
-        if (occ.skills.includes(name) || name === "Nível de Crédito") occUsed += delta;
-        else intUsed += delta;
+        sk.occSpent = Number(sk.occSpent) || 0;
+        sk.intSpent = Number(sk.intSpent) || 0;
+        sk.value = Math.min(99, (sk.base || 0) + sk.occSpent + sk.intSpent);
+        occUsed += sk.occSpent;
+        intUsed += sk.intSpent;
       });
 
       const names = Object.keys(w.skills).sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -590,11 +615,11 @@ const App = {
         <div class="skills-summary-bar">
           <div>
             <strong>${occ.name}</strong><br>
-            <small class="hint">Perícias destacadas em verde são ocupacionais. Lembre-se de investir em Nível de Crédito (${occ.credit[0]}–${occ.credit[1]}%).</small>
+            <small class="hint">Perícias destacadas em verde são ocupacionais. Separe livremente pontos <strong>Ocup.</strong> e <strong>Int.</strong> em cada perícia (Nível de Crédito: ${occ.credit[0]}–${occ.credit[1]}%).</small>
           </div>
           <div class="points-counters">
-            <span class="pill">Ocupacionais: <strong id="w-occ-used">${occUsed}</strong> / <strong>${occMax}</strong></span>
-            <span class="pill">Interesses (INT×2): <strong id="w-int-used">${intUsed}</strong> / <strong>${intMax}</strong></span>
+            <span class="pill">Ocupacionais: <strong id="w-occ-used" style="${occUsed > occMax ? 'color:var(--accent-crimson);' : ''}">${occUsed}</strong> / <strong>${occMax}</strong></span>
+            <span class="pill">Interesses (INT×2): <strong id="w-int-used" style="${intUsed > intMax ? 'color:var(--accent-crimson);' : ''}">${intUsed}</strong> / <strong>${intMax}</strong></span>
           </div>
         </div>
         <div class="skills-grid">
@@ -605,10 +630,12 @@ const App = {
             return `
               <div class="skill-row ${isOcc ? "occ-skill" : ""}">
                 <div class="skill-name-wrap">
-                  <span>${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
+                  <span title="${this.escapeAttr(name)} (Base ${sk.base}%)">${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
                 </div>
-                <div class="skill-vals">
-                  <input type="text" inputmode="numeric" value="${sk.value}" oninput="App.onWizardSkillLive('${enc}', this)">
+                <div class="skill-vals" style="display:flex; align-items:center; gap:0.25rem; flex-shrink:0;">
+                  <input type="text" inputmode="numeric" title="Pontos Ocupacionais" placeholder="Oc" value="${sk.occSpent}" style="width:40px; max-width:40px; padding:0.16rem 0.15rem; text-align:center; font-weight:700; margin-top:0;" oninput="App.onWizardSkillPoolLive('${enc}', 'occ', this)">
+                  <input type="text" inputmode="numeric" title="Pontos de Interesse" placeholder="In" value="${sk.intSpent}" style="width:40px; max-width:40px; padding:0.16rem 0.15rem; text-align:center; font-weight:700; margin-top:0; border-color:var(--accent-gold);" oninput="App.onWizardSkillPoolLive('${enc}', 'int', this)">
+                  <strong id="wtotal-${enc}" style="min-width:34px; text-align:right; font-size:0.86rem;">${sk.value}%</strong>
                   <span class="skill-frac" id="wfrac-${enc}">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
                 </div>
               </div>
@@ -683,6 +710,14 @@ const App = {
     const w = this.state.wizard.data;
     if (!w.name.trim()) w.name = "Investigador Sem Nome";
     if (!w.age || w.age < 15) w.age = 25;
+
+    Object.keys(w.skills).forEach(name => {
+      const sk = w.skills[name];
+      sk.value = Math.min(99, (sk.base || 0) + (Number(sk.occSpent) || 0) + (Number(sk.intSpent) || 0));
+      delete sk.occSpent;
+      delete sk.intSpent;
+    });
+
     w.hpCurrent = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
     w.sanCurrent = w.attrs.POD;
     w.mpCurrent = this.fifth(w.attrs.POD);
