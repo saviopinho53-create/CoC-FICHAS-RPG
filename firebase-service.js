@@ -2,6 +2,23 @@
    SERVIÇO FIREBASE (AUTHENTICATION + FIRESTORE) — DOSSIÊ ARCANO CoC 7e
    Cole abaixo o objeto firebaseConfig gerado no console do seu projeto Firebase.
    ========================================================================== */
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDaQMUHIdLe8ObR6kWGD4PF6GLrMDQopSo",
+  authDomain: "coc7e-fichas-rpg.firebaseapp.com",
+  projectId: "coc7e-fichas-rpg",
+  storageBucket: "coc7e-fichas-rpg.firebasestorage.app",
+  messagingSenderId: "613972243492",
+  appId: "1:613972243492:web:6e8ac74349fb7fa87894b1"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import {
