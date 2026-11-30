@@ -1,26 +1,26 @@
 /* ==========================================================================
    LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO)
-   Arquitetura preparada para persistência local + futura integração Firebase
+   Suporte a conta logada (Firebase Auth/Firestore) + Convite de Campanhas por Link
    ========================================================================== */
 
 const App = {
   state: {
+    user: null, // { uid, email, displayName }
     investigators: [],
     currentId: null,
     campaigns: [],
     customMonsters: [],
-    firebaseConfig: null
+    pendingJoinCampaignId: null
   },
 
   STORAGE_KEYS: {
-    INVESTIGATORS: "coc7e_investigators_v2",
-    CAMPAIGNS: "coc7e_campaigns_v2",
-    MONSTERS: "coc7e_custom_monsters_v2",
-    FIREBASE: "coc7e_firebase_config_v1"
+    INVESTIGATORS: "coc7e_investigators_v3",
+    CAMPAIGNS: "coc7e_campaigns_v3",
+    MONSTERS: "coc7e_custom_monsters_v3"
   },
 
   init() {
-    this.loadState();
+    this.loadLocalState();
     this.populateOccupationSelect();
     this.renderQuickRules();
     this.renderMythosBook();
@@ -28,27 +28,58 @@ const App = {
     this.renderInvestigatorList();
     this.renderCampaignList();
     this.updateHomeCounters();
+
+    // Verifica se abriu o app através de um link de convite (?join=camp_xxx)
+    const params = new URLSearchParams(window.location.search);
+    const joinId = params.get("join");
+    if (joinId) {
+      this.state.pendingJoinCampaignId = joinId;
+      this.handlePendingCampaignJoin();
+    }
   },
 
-  loadState() {
+  loadLocalState() {
     try {
       this.state.investigators = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.INVESTIGATORS)) || [];
       this.state.campaigns = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.CAMPAIGNS)) || [];
       this.state.customMonsters = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.MONSTERS)) || [];
-      this.state.firebaseConfig = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.FIREBASE)) || null;
     } catch (e) {
-      console.error("Erro ao carregar dados locais:", e);
+      console.error("Erro ao carregar cache local:", e);
     }
   },
 
-  saveState() {
+  saveState(skipCloud = false) {
     localStorage.setItem(this.STORAGE_KEYS.INVESTIGATORS, JSON.stringify(this.state.investigators));
     localStorage.setItem(this.STORAGE_KEYS.CAMPAIGNS, JSON.stringify(this.state.campaigns));
     localStorage.setItem(this.STORAGE_KEYS.MONSTERS, JSON.stringify(this.state.customMonsters));
     this.updateHomeCounters();
-    // Hook futuro para sincronização com Firebase Firestore
-    if (this.state.firebaseConfig && window.syncToFirebase) {
-      window.syncToFirebase(this.state);
+
+    if (!skipCloud && this.state.user && window.FirebaseService) {
+      window.FirebaseService.saveUserData(this.state.user.uid, {
+        investigators: this.state.investigators,
+        customMonsters: this.state.customMonsters
+      });
+    }
+  },
+
+  onAuthChanged(user) {
+    this.state.user = user;
+    const badge = document.getElementById("storage-badge");
+    const authBtn = document.getElementById("auth-btn");
+
+    if (user) {
+      badge.textContent = user.email || "Conta Conectada";
+      authBtn.textContent = "Minha Conta";
+      if (window.FirebaseService) {
+        window.FirebaseService.loadUserData(user.uid);
+        window.FirebaseService.subscribeUserCampaigns(user.uid);
+      }
+      if (this.state.pendingJoinCampaignId) {
+        this.handlePendingCampaignJoin();
+      }
+    } else {
+      badge.textContent = "Modo Offline";
+      authBtn.textContent = "Entrar / Conta";
     }
   },
 
@@ -73,6 +104,56 @@ const App = {
     if (viewId === "campaigns") this.renderCampaignList();
   },
 
+  /* ==================== AUTENTICAÇÃO (MODAL) ==================== */
+  openAuthModal() {
+    if (this.state.user) {
+      const html = `
+        <p>Conectado como: <strong>${this.escapeHtml(this.state.user.email)}</strong></p>
+        <p class="hint" style="margin:0.5rem 0 1rem;">Suas fichas são sincronizadas automaticamente na nuvem e podem ser vinculadas às campanhas em que você entrar.</p>
+        <button class="btn btn-danger" onclick="window.FirebaseService && window.FirebaseService.logout()">Sair da Conta</button>
+      `;
+      this.openModal("Conta do Investigador / Guardião", html);
+      return;
+    }
+
+    const html = `
+      <p class="hint" style="margin-bottom:0.85rem;">Entre com sua conta para salvar suas fichas na nuvem e participar de campanhas via link de convite.</p>
+      <button class="btn btn-secondary" style="width:100%; justify-content:center; margin-bottom:1rem;" onclick="window.FirebaseService && window.FirebaseService.loginGoogle()">
+        Entrar com Google
+      </button>
+      <hr style="border:0; border-top:1px dashed var(--border-ink); margin-bottom:1rem;">
+      <form onsubmit="App.handleEmailAuth(event, 'login')" style="display:flex; flex-direction:column; gap:0.6rem;">
+        <label>E-mail <input type="email" id="auth-email" required placeholder="investigador@arkham.edu"></label>
+        <label>Senha <input type="password" id="auth-pass" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
+        <div class="btn-group" style="margin-top:0.4rem;">
+          <button type="submit" class="btn btn-primary">Entrar com E-mail</button>
+          <button type="button" class="btn btn-outline" onclick="App.handleEmailAuth(event, 'register')">Criar Nova Conta</button>
+        </div>
+      </form>
+      <div id="auth-feedback" style="margin-top:0.75rem; color:var(--accent-crimson); font-size:0.9rem;"></div>
+    `;
+    this.openModal("Acessar Conta — Dossiê Arcano", html);
+  },
+
+  async handleEmailAuth(e, mode) {
+    e.preventDefault();
+    const email = document.getElementById("auth-email").value.trim();
+    const pass = document.getElementById("auth-pass").value;
+    const fb = document.getElementById("auth-feedback");
+    if (!window.FirebaseService) {
+      fb.textContent = "Configure suas chaves do Firebase em firebase-service.js primeiro.";
+      return;
+    }
+    try {
+      fb.textContent = "Autenticando...";
+      if (mode === "register") await window.FirebaseService.registerEmail(email, pass);
+      else await window.FirebaseService.loginEmail(email, pass);
+      this.closeModal();
+    } catch (err) {
+      fb.textContent = "Erro: " + (err.message || "Falha na autenticação.");
+    }
+  },
+
   /* ==================== CÁLCULOS OFICIAIS CoC 7e ==================== */
   rollDice(count, sides) {
     let total = 0;
@@ -80,13 +161,8 @@ const App = {
     return total;
   },
 
-  half(val) {
-    return Math.floor((Number(val) || 0) / 2);
-  },
-
-  fifth(val) {
-    return Math.floor((Number(val) || 0) / 5);
-  },
+  half(val) { return Math.floor((Number(val) || 0) / 2); },
+  fifth(val) { return Math.floor((Number(val) || 0) / 5); },
 
   calcDamageBonusAndBuild(forVal, tamVal) {
     const sum = (Number(forVal) || 0) + (Number(tamVal) || 0);
@@ -105,7 +181,6 @@ const App = {
     let mov = 8;
     if (desVal < tamVal && forVal < tamVal) mov = 7;
     else if (forVal > tamVal && desVal > tamVal) mov = 9;
-
     const a = Number(age) || 25;
     if (a >= 80) mov -= 5;
     else if (a >= 70) mov -= 4;
@@ -183,9 +258,11 @@ const App = {
 
     const newInv = {
       id: "inv_" + Date.now(),
+      ownerUid: this.state.user ? this.state.user.uid : "local",
+      ownerEmail: this.state.user ? this.state.user.email : "",
       era: "1920",
       name: randomized ? "Investigador Gerado" : "Novo Investigador",
-      player: "",
+      player: this.state.user ? (this.state.user.displayName || this.state.user.email.split("@")[0]) : "",
       occupationId: "detetive",
       age: 28,
       gender: "",
@@ -209,14 +286,8 @@ const App = {
       spells: [],
       tomes: [],
       backstory: {
-        personalDesc: "",
-        ideology: "",
-        significantPeople: "",
-        meaningfulLocations: "",
-        treasuredPossessions: "",
-        traits: "",
-        injuriesScars: "",
-        phobiasManias: ""
+        personalDesc: "", ideology: "", significantPeople: "", meaningfulLocations: "",
+        treasuredPossessions: "", traits: "", injuriesScars: "", phobiasManias: ""
       },
       keyConnection: "significantPeople",
       equipment: "",
@@ -314,6 +385,7 @@ const App = {
     inv[field] = value;
     if (field === "age") inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
     this.recalcDerived();
+    this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
 
@@ -322,6 +394,7 @@ const App = {
     if (!inv) return;
     inv.occupationId = occId;
     this.renderSkills();
+    this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
 
@@ -332,8 +405,7 @@ const App = {
       FOR: "Força", CON: "Constituição", TAM: "Tamanho", DES: "Destreza",
       APA: "Aparência", INT: "Inteligência", POD: "Poder", EDU: "Educação"
     };
-    const grid = document.getElementById("attributes-grid");
-    grid.innerHTML = Object.keys(labels).map(key => {
+    document.getElementById("attributes-grid").innerHTML = Object.keys(labels).map(key => {
       const val = inv.attrs[key];
       return `
         <div class="attr-box">
@@ -354,21 +426,18 @@ const App = {
     inv.attrs[key] = value;
     if (key === "DES" && inv.skills["Esquivar"]) {
       const newBase = this.half(value);
-      if (inv.skills["Esquivar"].value === inv.skills["Esquivar"].base) {
-        inv.skills["Esquivar"].value = newBase;
-      }
+      if (inv.skills["Esquivar"].value === inv.skills["Esquivar"].base) inv.skills["Esquivar"].value = newBase;
       inv.skills["Esquivar"].base = newBase;
     }
     if (key === "EDU" && inv.skills["Língua (Nativa)"]) {
-      if (inv.skills["Língua (Nativa)"].value === inv.skills["Língua (Nativa)"].base) {
-        inv.skills["Língua (Nativa)"].value = value;
-      }
+      if (inv.skills["Língua (Nativa)"].value === inv.skills["Língua (Nativa)"].base) inv.skills["Língua (Nativa)"].value = value;
       inv.skills["Língua (Nativa)"].base = value;
     }
     inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
     this.renderAttributes();
     this.recalcDerived();
     this.renderSkills();
+    this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
 
@@ -435,9 +504,7 @@ const App = {
     const onlyMod = document.getElementById("skill-only-modified").checked;
 
     const names = Object.keys(inv.skills).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    const grid = document.getElementById("skills-grid");
-
-    grid.innerHTML = names.filter(name => {
+    document.getElementById("skills-grid").innerHTML = names.filter(name => {
       const isOcc = occ.skills.includes(name) || name === "Nível de Crédito";
       if (onlyOcc && !isOcc) return false;
       if (onlyMod && inv.skills[name].value <= inv.skills[name].base) return false;
@@ -469,6 +536,7 @@ const App = {
     inv.skills[name].value = val;
     this.recalcDerived();
     this.renderSkills();
+    this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
 
@@ -494,20 +562,11 @@ const App = {
   renderWeapons() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const wrap = document.getElementById("weapons-list");
-    wrap.innerHTML = `
+    document.getElementById("weapons-list").innerHTML = `
       <table class="weapons-table">
         <thead>
           <tr>
-            <th>Arma</th>
-            <th>Perícia</th>
-            <th>Regular / ½ / ⅕</th>
-            <th>Dano</th>
-            <th>Alcance</th>
-            <th>Atq/Rod</th>
-            <th>Munição</th>
-            <th>Defeito</th>
-            <th class="no-print"></th>
+            <th>Arma</th><th>Perícia</th><th>Regular / ½ / ⅕</th><th>Dano</th><th>Alcance</th><th>Atq/Rod</th><th>Munição</th><th>Defeito</th><th class="no-print"></th>
           </tr>
         </thead>
         <tbody>
@@ -563,8 +622,7 @@ const App = {
     inv.spells = inv.spells || [];
     inv.tomes = inv.tomes || [];
 
-    const spellsDiv = document.getElementById("sheet-spells-list");
-    spellsDiv.innerHTML = inv.spells.length ? inv.spells.map((sp, idx) => `
+    document.getElementById("sheet-spells-list").innerHTML = inv.spells.length ? inv.spells.map((sp, idx) => `
       <div class="mythos-card">
         <div style="display:flex; justify-content:space-between; align-items:start;">
           <h4>${this.escapeHtml(sp.name)}</h4>
@@ -575,8 +633,7 @@ const App = {
       </div>
     `).join("") : `<div class="empty-state"><p>Nenhum feitiço ou ritual aprendido ainda.</p></div>`;
 
-    const tomesDiv = document.getElementById("sheet-tomes-list");
-    tomesDiv.innerHTML = inv.tomes.length ? inv.tomes.map((tm, idx) => `
+    document.getElementById("sheet-tomes-list").innerHTML = inv.tomes.length ? inv.tomes.map((tm, idx) => `
       <div class="mythos-card">
         <div style="display:flex; justify-content:space-between; align-items:start;">
           <h4>${this.escapeHtml(tm.name)}</h4>
@@ -589,7 +646,7 @@ const App = {
 
   openSpellPicker() {
     const html = `
-      <p class="hint" style="margin-bottom:0.75rem;">Selecione um feitiço do Livro dos Mythos para adicionar à ficha do investigador:</p>
+      <p class="hint" style="margin-bottom:0.75rem;">Selecione um feitiço do Livro dos Mythos para adicionar à ficha:</p>
       <div style="display:flex; flex-direction:column; gap:0.5rem;">
         ${COC_DATA.mythosBook.spells.map((sp, i) => `
           <div class="skill-row">
@@ -781,6 +838,7 @@ const App = {
     });
     this.renderSkills();
     this.recalcDerived();
+    this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
     document.getElementById("dev-results").innerHTML = `<ul style="margin-left:1.2rem;">${logs.join("")}</ul>`;
   },
@@ -826,8 +884,7 @@ const App = {
       return true;
     });
 
-    const grid = document.getElementById("bestiary-grid");
-    grid.innerHTML = filtered.map(m => `
+    document.getElementById("bestiary-grid").innerHTML = filtered.map(m => `
       <article class="monster-card">
         <span class="monster-cat">${this.escapeHtml(m.category)}</span>
         <h3>${this.escapeHtml(m.name)}</h3>
@@ -952,77 +1009,224 @@ const App = {
     document.querySelectorAll(".mtab-content").forEach(c => c.classList.toggle("active", c.id === `mtab-${tabId}`));
   },
 
-  /* ==================== CAMPANHAS (PRONTO PARA FIREBASE) ==================== */
-  createCampaign() {
+  /* ==================== CAMPANHAS & CONVITE POR LINK ==================== */
+  async createCampaign() {
+    if (!this.state.user) {
+      alert("Faça login na sua conta primeiro para criar campanhas compartilháveis por link.");
+      this.openAuthModal();
+      return;
+    }
     const title = prompt("Título da Campanha / Cenário:");
     if (!title || !title.trim()) return;
     const era = prompt("Ambientação (ex: Anos 1920, Velho Oeste 1899, Era Moderna):", "Anos 1920") || "Anos 1920";
-    this.state.campaigns.unshift({
-      id: "camp_" + Date.now(),
+
+    const camp = {
+      id: "camp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      keeperUid: this.state.user.uid,
+      keeperEmail: this.state.user.email,
+      memberUids: [this.state.user.uid],
       title: title.trim(),
       era,
-      synopsis: "",
       clues: "",
-      investigatorIds: []
+      roster: [] // [{ investigatorId, ownerUid, ownerEmail, snapshot }]
+    };
+
+    if (window.FirebaseService) {
+      await window.FirebaseService.saveCampaign(camp);
+    } else {
+      this.state.campaigns.unshift(camp);
+      this.saveState();
+      this.renderCampaignList();
+    }
+  },
+
+  getCampaignInviteLink(campId) {
+    const base = window.location.origin + window.location.pathname;
+    return `${base}?join=${encodeURIComponent(campId)}`;
+  },
+
+  copyInviteLink(campId) {
+    const link = this.getCampaignInviteLink(campId);
+    navigator.clipboard.writeText(link).then(() => {
+      alert("Link de convite copiado! Envie aos jogadores:
+
+" + link);
+    }).catch(() => {
+      prompt("Copie o link de convite abaixo:", link);
     });
-    this.saveState();
-    this.renderCampaignList();
+  },
+
+  joinCampaignByPrompt() {
+    const input = prompt("Cole o link de convite ou o ID da campanha (ex: camp_...):");
+    if (!input || !input.trim()) return;
+    let campId = input.trim();
+    if (campId.includes("join=")) {
+      try {
+        campId = new URL(campId).searchParams.get("join") || campId;
+      } catch (e) {
+        campId = campId.split("join=")[1].split("&")[0];
+      }
+    }
+    this.state.pendingJoinCampaignId = campId;
+    this.handlePendingCampaignJoin();
+  },
+
+  async handlePendingCampaignJoin() {
+    const campId = this.state.pendingJoinCampaignId;
+    if (!campId) return;
+
+    if (!this.state.user) {
+      this.openAuthModal();
+      return;
+    }
+
+    if (!window.FirebaseService) {
+      alert("Conecte o Firebase em firebase-service.js para entrar em campanhas online.");
+      return;
+    }
+
+    const camp = await window.FirebaseService.getCampaignById(campId);
+    if (!camp) {
+      alert("Campanha não encontrada ou link inválido.");
+      this.state.pendingJoinCampaignId = null;
+      return;
+    }
+
+    // Limpa o parâmetro ?join da URL sem recarregar
+    window.history.replaceState({}, document.title, window.location.pathname);
+    this.state.pendingJoinCampaignId = null;
+    this.openJoinCampaignModal(camp);
+  },
+
+  openJoinCampaignModal(camp) {
+    const invOptions = this.state.investigators.length
+      ? this.state.investigators.map(i => `<option value="${i.id}">${this.escapeHtml(i.name)} (${i.era})</option>`).join("")
+      : `<option value="">Nenhum investigador criado ainda</option>`;
+
+    const html = `
+      <p>Você foi convidado para a campanha <strong>${this.escapeHtml(camp.title)}</strong> (${this.escapeHtml(camp.era)}), narrada por <em>${this.escapeHtml(camp.keeperEmail)}</em>.</p>
+      <label style="display:block; margin:1rem 0;">Escolha qual investigador da sua conta deseja adicionar à mesa:
+        <select id="join-inv-select" style="width:100%;">${invOptions}</select>
+      </label>
+      <div class="btn-group">
+        ${this.state.investigators.length ? `<button class="btn btn-primary" onclick="App.confirmJoinCampaign('${camp.id}')">Entrar na Campanha com este Investigador</button>` : ""}
+        <button class="btn btn-secondary" onclick="App.closeModal(); App.navigate('investigators');">Criar Investigador Primeiro</button>
+      </div>
+    `;
+    this.openModal("Convite para Campanha", html);
+  },
+
+  async confirmJoinCampaign(campId) {
+    const invId = document.getElementById("join-inv-select").value;
+    const inv = this.state.investigators.find(i => i.id === invId);
+    if (!inv || !this.state.user || !window.FirebaseService) return;
+
+    await window.FirebaseService.joinCampaignWithInvestigator(campId, this.state.user, inv);
+    this.closeModal();
+    this.navigate("campaigns");
+  },
+
+  async syncInvestigatorToJoinedCampaigns(inv) {
+    if (!this.state.user || !window.FirebaseService) return;
+    for (const camp of this.state.campaigns) {
+      if ((camp.roster || []).some(r => r.investigatorId === inv.id && r.ownerUid === this.state.user.uid)) {
+        await window.FirebaseService.updateRosterSnapshot(camp.id, this.state.user.uid, inv);
+      }
+    }
   },
 
   renderCampaignList() {
     const container = document.getElementById("campaigns-list");
     if (!this.state.campaigns.length) {
-      container.innerHTML = `<div class="empty-state"><h3>Nenhuma Campanha Criada</h3><p>Clique em <strong>+ Nova Campanha</strong> para estruturar sua mesa. Quando conectar o Firebase, seus dados sincronizarão aqui.</p></div>`;
+      container.innerHTML = `<div class="empty-state"><h3>Nenhuma Campanha Ativa</h3><p>Faça login e clique em <strong>+ Nova Campanha</strong> para criar uma mesa e gerar seu link de convite, ou entre usando o link de um Guardião.</p></div>`;
       return;
     }
 
-    container.innerHTML = this.state.campaigns.map((c, idx) => `
-      <article class="dossier-card">
-        <div>
-          <span class="monster-cat">${this.escapeHtml(c.era)}</span>
-          <h3>${this.escapeHtml(c.title)}</h3>
-          <label style="display:block; margin-top:0.5rem; font-size:0.85rem; font-weight:700;">Sinopse &amp; Pistas da Mesa
-            <textarea rows="4" style="width:100%;" oninput="App.updateCampaignField(${idx}, 'clues', this.value)">${this.escapeHtml(c.clues || "")}</textarea>
-          </label>
-        </div>
-        <div class="btn-group">
-          <button class="btn btn-sm btn-danger" onclick="App.deleteCampaign(${idx})">Remover Campanha</button>
-        </div>
-      </article>
-    `).join("");
+    const myUid = this.state.user ? this.state.user.uid : "";
+    container.innerHTML = this.state.campaigns.map((c, idx) => {
+      const isKeeper = c.keeperUid === myUid;
+      const rosterHtml = (c.roster || []).length
+        ? (c.roster || []).map(r => {
+            const snap = r.snapshot || {};
+            const hpMax = snap.attrs ? Math.floor((snap.attrs.CON + snap.attrs.TAM) / 10) : "?";
+            return `
+              <div class="skill-row" style="margin-top:0.35rem;">
+                <div>
+                  <strong>${this.escapeHtml(snap.name || "Investigador")}</strong> <small class="hint">(${this.escapeHtml(r.ownerEmail || "")})</small><br>
+                  <small>PV: ${snap.hpCurrent ?? "?"}/${hpMax} • SAN: ${snap.sanCurrent ?? "?"} • PM: ${snap.mpCurrent ?? "?"}</small>
+                </div>
+                ${isKeeper ? `<button class="btn btn-sm btn-outline" onclick="App.inspectRosterSheet('${c.id}', '${r.investigatorId}')">Ver Ficha</button>` : ""}
+              </div>
+            `;
+          }).join("")
+        : `<p class="hint">Nenhum investigador vinculado ainda.</p>`;
+
+      return `
+        <article class="dossier-card">
+          <div>
+            <span class="monster-cat">${this.escapeHtml(c.era)} • ${isKeeper ? "Você é o Guardião" : "Jogador"}</span>
+            <h3>${this.escapeHtml(c.title)}</h3>
+            <div style="margin-top:0.65rem;">
+              <strong style="font-size:0.88rem;">Investigadores na Mesa:</strong>
+              ${rosterHtml}
+            </div>
+            <label style="display:block; margin-top:0.75rem; font-size:0.85rem; font-weight:700;">Diário &amp; Pistas da Campanha
+              <textarea rows="3" style="width:100%;" ${!isKeeper ? "readonly" : ""} oninput="App.updateCampaignField(${idx}, 'clues', this.value)">${this.escapeHtml(c.clues || "")}</textarea>
+            </label>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-secondary" onclick="App.copyInviteLink('${c.id}')">🔗 Copiar Link de Convite</button>
+            ${!isKeeper ? `<button class="btn btn-sm btn-primary" onclick="App.openJoinCampaignModal(App.state.campaigns[${idx}])">Trocar Meu Investigador</button>` : ""}
+            ${isKeeper ? `<button class="btn btn-sm btn-danger" onclick="App.deleteCampaign('${c.id}')">Excluir</button>` : ""}
+          </div>
+        </article>
+      `;
+    }).join("");
   },
 
-  updateCampaignField(idx, field, val) {
-    this.state.campaigns[idx][field] = val;
-    this.saveState();
-  },
+  inspectRosterSheet(campId, invId) {
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    if (!camp) return;
+    const entry = (camp.roster || []).find(r => r.investigatorId === invId);
+    if (!entry || !entry.snapshot) return;
+    const s = entry.snapshot;
+    const skillsList = Object.entries(s.skills || {})
+      .filter(([, v]) => v.value > v.base)
+      .map(([k, v]) => `<li>${this.escapeHtml(k)}: <strong>${v.value}%</strong> (${this.half(v.value)}/${this.fifth(v.value)})</li>`)
+      .join("");
 
-  deleteCampaign(idx) {
-    if (!confirm("Remover esta campanha?")) return;
-    this.state.campaigns.splice(idx, 1);
-    this.saveState();
-    this.renderCampaignList();
-  },
-
-  openFirebaseModal() {
     const html = `
-      <p>O módulo de persistência em <code>app.js</code> já possui o método <code>saveState()</code> preparado para chamar <code>window.syncToFirebase(state)</code>.</p>
-      <p style="margin-top:0.6rem; font-size:0.92rem;">Quando criar o projeto no console do Firebase, basta colar o objeto <code>firebaseConfig</code> abaixo ou importar o SDK do Firestore no <code>index.html</code>.</p>
-      <textarea id="fb-config-input" rows="7" style="width:100%; margin:0.75rem 0;" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "..."}'>${this.state.firebaseConfig ? JSON.stringify(this.state.firebaseConfig, null, 2) : ""}</textarea>
-      <button class="btn btn-primary" onclick="App.saveFirebaseConfig()">Salvar Configuração</button>
+      <p><strong>Jogador:</strong> ${this.escapeHtml(s.player || entry.ownerEmail)} | <strong>Idade:</strong> ${s.age}</p>
+      <p style="margin:0.5rem 0;">
+        <strong>FOR:</strong> ${s.attrs.FOR} | <strong>CON:</strong> ${s.attrs.CON} | <strong>TAM:</strong> ${s.attrs.TAM} | <strong>DES:</strong> ${s.attrs.DES}<br>
+        <strong>APA:</strong> ${s.attrs.APA} | <strong>INT:</strong> ${s.attrs.INT} | <strong>POD:</strong> ${s.attrs.POD} | <strong>EDU:</strong> ${s.attrs.EDU}
+      </p>
+      <p><strong>PV:</strong> ${s.hpCurrent} | <strong>SAN:</strong> ${s.sanCurrent} | <strong>PM:</strong> ${s.mpCurrent} | <strong>Sorte:</strong> ${s.luck}</p>
+      <h4 style="margin-top:0.75rem;">Perícias Treinadas</h4>
+      <ul style="margin-left:1.2rem; font-size:0.9rem;">${skillsList || "<li>Nenhuma perícia acima do valor base.</li>"}</ul>
     `;
-    this.openModal("Integração Firebase Firestore", html);
+    this.openModal(`Ficha de ${s.name}`, html);
   },
 
-  saveFirebaseConfig() {
-    try {
-      const raw = document.getElementById("fb-config-input").value.trim();
-      this.state.firebaseConfig = raw ? JSON.parse(raw) : null;
-      localStorage.setItem(this.STORAGE_KEYS.FIREBASE, JSON.stringify(this.state.firebaseConfig));
-      document.getElementById("storage-badge").textContent = this.state.firebaseConfig ? "Firebase Configurado" : "Local • JSON";
-      this.closeModal();
-    } catch (e) {
-      alert("JSON de configuração inválido.");
+  async updateCampaignField(idx, field, val) {
+    const camp = this.state.campaigns[idx];
+    if (!camp) return;
+    camp[field] = val;
+    if (window.FirebaseService && this.state.user) {
+      await window.FirebaseService.saveCampaign(camp);
+    } else {
+      this.saveState();
+    }
+  },
+
+  async deleteCampaign(campId) {
+    if (!confirm("Excluir esta campanha permanentemente?")) return;
+    if (window.FirebaseService && this.state.user) {
+      await window.FirebaseService.deleteCampaign(campId);
+    } else {
+      this.state.campaigns = this.state.campaigns.filter(c => c.id !== campId);
+      this.saveState();
+      this.renderCampaignList();
     }
   },
 
