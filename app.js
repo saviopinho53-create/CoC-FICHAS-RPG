@@ -154,6 +154,16 @@ const App = {
   },
 
   /* ==================== CÁLCULOS OFICIAIS CoC 7e ==================== */
+  parseNumInput(raw, fallback = 0, min = null, max = null) {
+    const trimmed = String(raw ?? "").trim();
+    if (trimmed === "") return fallback;
+    let n = parseInt(trimmed, 10);
+    if (Number.isNaN(n)) n = fallback;
+    if (min !== null && n < min) n = min;
+    if (max !== null && n > max) n = max;
+    return n;
+  },
+
   rollDice(count, sides) {
     let total = 0;
     for (let i = 0; i < count; i++) total += Math.floor(Math.random() * sides) + 1;
@@ -423,7 +433,7 @@ const App = {
           </label>
           <label>Nome do Investigador <input type="text" value="${this.escapeAttr(w.name)}" placeholder="Ex: Arthur Pendelton" oninput="App.state.wizard.data.name=this.value"></label>
           <label>Jogador <input type="text" value="${this.escapeAttr(w.player)}" oninput="App.state.wizard.data.player=this.value"></label>
-          <label>Idade (15–90) <input type="number" min="15" max="90" value="${w.age}" oninput="App.state.wizard.data.age=parseInt(this.value)||25; App.renderWizard()"></label>
+          <label>Idade (15–90) <input type="number" min="15" max="90" value="${w.age}" onchange="App.state.wizard.data.age=App.parseNumInput(this.value, 25, 15, 90); App.renderWizard()"></label>
           <label>Gênero <input type="text" value="${this.escapeAttr(w.gender)}" oninput="App.state.wizard.data.gender=this.value"></label>
           <label>Residência <input type="text" value="${this.escapeAttr(w.residence)}" oninput="App.state.wizard.data.residence=this.value"></label>
           <label>Local de Nascimento <input type="text" value="${this.escapeAttr(w.birthplace)}" oninput="App.state.wizard.data.birthplace=this.value"></label>
@@ -444,7 +454,7 @@ const App = {
             return `
               <div class="attr-box">
                 <label>${k}<br><small style="font-family:'Crimson Pro'; font-weight:400;">${labels[k]}</small></label>
-                <input type="number" min="5" max="99" value="${v}" oninput="App.state.wizard.data.attrs['${k}']=parseInt(this.value)||0; App.syncWizardSkillBases(); App.renderWizard()">
+                <input type="number" min="5" max="99" value="${v}" onchange="App.state.wizard.data.attrs['${k}']=App.parseNumInput(this.value, 0, 0, 999); App.syncWizardSkillBases(); App.renderWizard()">
                 <div class="attr-fractions"><span>½: <strong>${this.half(v)}</strong></span><span>⅕: <strong>${this.fifth(v)}</strong></span></div>
               </div>
             `;
@@ -457,7 +467,7 @@ const App = {
             <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
             <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
             <div class="stat-pill">Pontos de Magia: <strong>${mpMax}</strong></div>
-            <div class="stat-pill">Sorte: <input type="number" style="width:65px; margin:0;" value="${w.luck}" oninput="App.state.wizard.data.luck=parseInt(this.value)||0"></div>
+            <div class="stat-pill">Sorte: <input type="number" style="width:65px; margin:0;" value="${w.luck}" onchange="App.state.wizard.data.luck=App.parseNumInput(this.value, 0, 0, 99)"></div>
             <div class="stat-pill">MOV: <strong>${mov}</strong></div>
             <div class="stat-pill">DX / Corpo: <strong>${db} / ${build}</strong></div>
           </div>
@@ -524,7 +534,7 @@ const App = {
                   <span>${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
                 </div>
                 <div class="skill-vals">
-                  <input type="number" min="${sk.base}" max="99" value="${sk.value}" oninput="App.state.wizard.data.skills['${this.escapeAttr(name)}'].value=parseInt(this.value)||${sk.base}; App.renderWizard()">
+                  <input type="number" min="${sk.base}" max="99" value="${sk.value}" onchange="App.state.wizard.data.skills['${this.escapeAttr(name)}'].value=App.parseNumInput(this.value, ${sk.base}, 0, 99); App.renderWizard()">
                   <span class="skill-frac">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
                 </div>
               </div>
@@ -878,7 +888,7 @@ const App = {
             <span title="${this.escapeAttr(name)} (${sk.base}%)">${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
           </div>
           <div class="skill-vals">
-            <input type="number" min="0" max="99" value="${sk.value}" oninput="App.updateSkillValue('${this.escapeAttr(name)}', parseInt(this.value)||0)">
+            <input type="number" min="0" max="99" value="${sk.value}" onchange="App.updateSkillValue('${this.escapeAttr(name)}', App.parseNumInput(this.value, 0, 0, 99))">
             <span class="skill-frac">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
           </div>
         </div>
