@@ -1,24 +1,25 @@
 /* ==========================================================================
-   DOSSIÊ ARCANO — CHAMADO DE CTHULHU 7ª EDIÇÃO (V4 COM WIZARD)
+   DOSSIÊ ARCANO — CHAMADO DE CTHULHU 7ª EDIÇÃO
+   Paleta: Papel Envelhecido, Tinta Sépia/Carvão, Verde Arkham & Carmesim
    ========================================================================== */
 
 :root {
-  --bg-desk: #141310;
-  --bg-paper: #f4efe4;
-  --bg-paper-alt: #e8dec9;
-  --bg-card: #fcf9f2;
-  --ink-primary: #1c1916;
+  --bg-desk: #161512;
+  --bg-paper: #f3ede0;
+  --bg-paper-alt: #e8dec8;
+  --bg-card: #fbf8f1;
+  --ink-primary: #1e1b18;
   --ink-muted: #5a5248;
-  --accent-arkham: #1b4335;
-  --accent-arkham-hover: #265947;
+  --accent-arkham: #1f4739;
+  --accent-arkham-hover: #2b5e4c;
   --accent-crimson: #7a1c1c;
   --accent-gold: #8c6b28;
   --border-ink: #b9ad96;
   --border-dark: #3b352c;
-  --shadow-paper: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --shadow-paper: 0 6px 24px rgba(0, 0, 0, 0.45);
 }
 
-- {
+* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -26,7 +27,7 @@
 
 body {
   background-color: var(--bg-desk);
-  background-image: radial-gradient(circle at top, #24201a 0%, #100f0c 100%);
+  background-image: radial-gradient(circle at top, #24211b 0%, #12110e 100%);
   color: var(--ink-primary);
   font-family: 'Crimson Pro', Georgia, serif;
   font-size: 16px;
@@ -49,7 +50,7 @@ code {
 
 /* TOPBAR */
 .topbar {
-  background: #0e0d0b;
+  background: #100f0d;
   border-bottom: 2px solid var(--accent-gold);
   color: #ede6d6;
   display: flex;
@@ -89,7 +90,7 @@ code {
 .main-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .nav-btn {
@@ -98,11 +99,11 @@ code {
   color: #d4cbb8;
   cursor: pointer;
   font-family: 'Cinzel', serif;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  padding: 0.45rem 0.75rem;
+  padding: 0.45rem 0.8rem;
   border-radius: 4px;
-  transition: all 0.16s ease;
+  transition: all 0.18s ease;
 }
 
 .nav-btn:hover {
@@ -116,12 +117,6 @@ code {
   color: #fff;
 }
 
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .badge {
   font-family: 'Special Elite', monospace;
   font-size: 0.75rem;
@@ -133,7 +128,7 @@ code {
 
 /* CONTAINER & VIEWS */
 .container {
-  max-width: 1220px;
+  max-width: 1240px;
   margin: 1.5rem auto 3rem;
   padding: 0 1.25rem;
 }
@@ -180,15 +175,6 @@ code {
 
 .subtitle {
   color: var(--ink-muted);
-  max-width: 680px;
-  margin: 0 auto 1.25rem;
-}
-
-.hero-cta {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
 }
 
 .hub-grid {
@@ -229,6 +215,7 @@ code {
 }
 
 .hub-card p {
+  color: var(--ink-primary);
   font-size: 0.96rem;
   margin-bottom: 1rem;
 }
@@ -258,7 +245,7 @@ code {
 
 .section-header h2 {
   color: var(--accent-arkham);
-  font-size: 1.38rem;
+  font-size: 1.4rem;
 }
 
 .btn-group {
@@ -274,7 +261,7 @@ code {
   font-family: 'Cinzel', serif;
   font-size: 0.82rem;
   font-weight: 700;
-  padding: 0.52rem 0.95rem;
+  padding: 0.5rem 0.9rem;
   transition: all 0.15s ease;
   display: inline-flex;
   align-items: center;
@@ -319,48 +306,6 @@ code {
   background: var(--bg-paper-alt);
 }
 
-/* WIZARD STEPPER */
-.wizard-stepper {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.wiz-step-pill {
-  background: #23201b;
-  border: 1px solid #494135;
-  color: #b8ae9c;
-  border-radius: 5px;
-  padding: 0.55rem 0.65rem;
-  font-family: 'Cinzel', serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-}
-
-.wiz-step-pill.active {
-  background: var(--accent-arkham);
-  border-color: var(--accent-gold);
-  color: #fff;
-}
-
-.wiz-step-pill.done {
-  background: var(--bg-paper-alt);
-  color: var(--accent-arkham);
-  border-color: var(--accent-arkham);
-}
-
-.wizard-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 2px solid var(--border-ink);
-  padding-top: 1rem;
-  margin-top: 1.5rem;
-}
-
 /* CARDS & GRIDS */
 .cards-grid {
   display: grid;
@@ -382,7 +327,7 @@ code {
 
 .dossier-card h3 {
   color: var(--accent-arkham);
-  font-size: 1.12rem;
+  font-size: 1.1rem;
 }
 
 .empty-state {
@@ -395,7 +340,7 @@ code {
   grid-column: 1 / -1;
 }
 
-/* SHEET */
+/* SHEET EDITOR */
 .sheet-toolbar {
   display: flex;
   justify-content: space-between;
@@ -421,22 +366,26 @@ code {
 .sheet-title-area {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
 }
 
 .sheet-stamp {
   font-family: 'Special Elite', monospace;
   color: var(--accent-crimson);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   letter-spacing: 0.08em;
-  display: block;
 }
 
-.sheet-big-name {
-  font-size: 1.65rem;
-  color: var(--ink-primary);
+.era-select {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  padding: 0.35rem 0.6rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
 }
 
 .identity-grid {
@@ -455,8 +404,6 @@ code {
 
 input[type="text"],
 input[type="number"],
-input[type="email"],
-input[type="password"],
 select,
 textarea {
   background: var(--bg-card);
@@ -465,7 +412,7 @@ textarea {
   color: var(--ink-primary);
   font-family: 'Crimson Pro', serif;
   font-size: 0.98rem;
-  padding: 0.4rem 0.55rem;
+  padding: 0.38rem 0.55rem;
   margin-top: 0.2rem;
 }
 
@@ -514,11 +461,12 @@ input:focus, select:focus, textarea:focus {
 .block-title {
   font-size: 1rem;
   color: var(--accent-arkham);
+  margin-bottom: 0.75rem;
 }
 
 .attr-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 0.7rem;
   margin-bottom: 1.25rem;
 }
@@ -527,7 +475,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--bg-card);
   border: 1px solid var(--border-ink);
   border-radius: 5px;
-  padding: 0.65rem;
+  padding: 0.6rem;
   text-align: center;
 }
 
@@ -539,18 +487,12 @@ input:focus, select:focus, textarea:focus {
   color: var(--accent-arkham);
 }
 
-.attr-big-val {
-  font-size: 1.45rem;
-  font-weight: 700;
-  margin: 0.2rem 0;
-}
-
 .attr-box input {
   width: 72px;
   text-align: center;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 700;
-  margin: 0.25rem auto;
+  margin: 0.3rem auto;
 }
 
 .attr-fractions {
@@ -610,7 +552,7 @@ input:focus, select:focus, textarea:focus {
 
 .hint {
   color: var(--ink-muted);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-style: italic;
 }
 
@@ -657,21 +599,20 @@ input:focus, select:focus, textarea:focus {
 
 .skills-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 0.45rem;
 }
 
 .skill-row {
   background: var(--bg-card);
   border: 1px solid var(--border-ink);
   border-radius: 4px;
-  padding: 0.42rem 0.6rem;
+  padding: 0.38rem 0.55rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.4rem;
   font-size: 0.9rem;
-  min-width: 0;
 }
 
 .skill-row.occ-skill {
@@ -682,8 +623,8 @@ input:focus, select:focus, textarea:focus {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  flex: 1 1 auto;
-  min-width: 110px;
+  flex: 1;
+  min-width: 0;
 }
 
 .skill-name-wrap span {
@@ -695,16 +636,12 @@ input:focus, select:focus, textarea:focus {
 .skill-vals {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-shrink: 0;
+  gap: 0.3rem;
 }
 
-.skill-vals input[type="text"],
 .skill-vals input[type="number"] {
-  width: 52px;
-  min-width: 52px;
-  flex-shrink: 0;
-  padding: 0.2rem 0.25rem;
+  width: 54px;
+  padding: 0.18rem 0.25rem;
   text-align: center;
   font-weight: 700;
   margin-top: 0;
@@ -773,7 +710,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--bg-card);
   border: 1px solid var(--border-ink);
   border-radius: 5px;
-  padding: 0.75rem;
+  padding: 0.7rem;
 }
 
 .backstory-item.key-connection {
@@ -964,7 +901,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--bg-paper);
   border: 2px solid var(--accent-gold);
   border-radius: 6px;
-  max-width: 660px;
+  max-width: 640px;
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
@@ -990,9 +927,25 @@ input:focus, select:focus, textarea:focus {
 
 /* PRINT */
 @media print {
-  body { background: #fff; }
-  .no-print, .topbar { display: none !important; }
-  .container { margin: 0; padding: 0; max-width: 100%; }
-  .sheet-paper { box-shadow: none; border: none; padding: 0; }
-  .stab-content { display: block !important; margin-bottom: 1.5rem; page-break-inside: avoid; }
+  body {
+    background: #fff;
+  }
+  .no-print, .topbar {
+    display: none !important;
+  }
+  .container {
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+  .sheet-paper {
+    box-shadow: none;
+    border: none;
+    padding: 0;
+  }
+  .stab-content {
+    display: block !important;
+    margin-bottom: 1.5rem;
+    page-break-inside: avoid;
+  }
 }
