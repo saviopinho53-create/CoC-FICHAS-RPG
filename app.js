@@ -1,27 +1,26 @@
 /* ==========================================================================
-   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO)
-   Suporte a conta logada (Firebase Auth/Firestore) + Convite de Campanhas por Link
+   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO • V4 COM WIZARD)
    ========================================================================== */
 
 const App = {
   state: {
-    user: null, // { uid, email, displayName }
+    user: null,
     investigators: [],
     currentId: null,
     campaigns: [],
     customMonsters: [],
-    pendingJoinCampaignId: null
+    pendingJoinCampaignId: null,
+    wizard: null // rascunho em construção nas 5 etapas
   },
 
   STORAGE_KEYS: {
-    INVESTIGATORS: "coc7e_investigators_v3",
-    CAMPAIGNS: "coc7e_campaigns_v3",
-    MONSTERS: "coc7e_custom_monsters_v3"
+    INVESTIGATORS: "coc7e_investigators_v4",
+    CAMPAIGNS: "coc7e_campaigns_v4",
+    MONSTERS: "coc7e_custom_monsters_v4"
   },
 
   init() {
     this.loadLocalState();
-    this.populateOccupationSelect();
     this.renderQuickRules();
     this.renderMythosBook();
     this.renderBestiary();
@@ -29,7 +28,6 @@ const App = {
     this.renderCampaignList();
     this.updateHomeCounters();
 
-    // Verifica se abriu o app através de um link de convite (?join=camp_xxx)
     const params = new URLSearchParams(window.location.search);
     const joinId = params.get("join");
     if (joinId) {
@@ -96,7 +94,8 @@ const App = {
     if (target) target.classList.add("active");
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.view === viewId || (viewId === "sheet" && btn.dataset.view === "investigators"));
+      const isInv = (viewId === "sheet" || viewId === "wizard") && btn.dataset.view === "investigators";
+      btn.classList.toggle("active", btn.dataset.view === viewId || isInv);
     });
 
     if (viewId === "investigators") this.renderInvestigatorList();
@@ -104,7 +103,7 @@ const App = {
     if (viewId === "campaigns") this.renderCampaignList();
   },
 
-  /* ==================== AUTENTICAÇÃO (MODAL) ==================== */
+  /* ==================== AUTENTICAÇÃO ==================== */
   openAuthModal() {
     if (this.state.user) {
       const html = `
@@ -141,7 +140,7 @@ const App = {
     const pass = document.getElementById("auth-pass").value;
     const fb = document.getElementById("auth-feedback");
     if (!window.FirebaseService) {
-      fb.textContent = "Configure suas chaves do Firebase em firebase-service.js primeiro.";
+      fb.textContent = "Serviço Firebase não inicializado.";
       return;
     }
     try {
@@ -224,30 +223,9 @@ const App = {
     }
   },
 
-  /* ==================== GERENCIAMENTO DE FICHAS ==================== */
-  populateOccupationSelect() {
-    const sel = document.getElementById("f-occupation");
-    sel.innerHTML = COC_DATA.occupations.map(o => `<option value="${o.id}">${o.name}</option>`).join("");
-  },
-
-  createInvestigator(randomized = false) {
-    const attrs = randomized ? {
-      FOR: this.rollDice(3, 6) * 5,
-      CON: this.rollDice(3, 6) * 5,
-      TAM: (this.rollDice(2, 6) + 6) * 5,
-      DES: this.rollDice(3, 6) * 5,
-      APA: this.rollDice(3, 6) * 5,
-      INT: (this.rollDice(2, 6) + 6) * 5,
-      POD: this.rollDice(3, 6) * 5,
-      EDU: (this.rollDice(2, 6) + 6) * 5
-    } : { FOR: 50, CON: 50, TAM: 50, DES: 50, APA: 50, INT: 50, POD: 50, EDU: 60 };
-
-    const luck = randomized ? this.rollDice(3, 6) * 5 : 50;
-    const hpMax = Math.floor((attrs.CON + attrs.TAM) / 10);
-    const mpMax = this.fifth(attrs.POD);
-    const sanStart = attrs.POD;
-    const mov = this.calcMOV(attrs.FOR, attrs.DES, attrs.TAM, 28);
-
+  /* ==================== WIZARD DE CRIAÇÃO (5 ETAPAS) ==================== */
+  startWizard() {
+    const attrs = { FOR: 50, CON: 50, TAM: 65, DES: 50, APA: 50, INT: 65, POD: 50, EDU: 65 };
     const skills = {};
     COC_DATA.baseSkills.forEach(s => {
       let baseVal = s.base;
@@ -256,52 +234,390 @@ const App = {
       skills[s.name] = { value: baseVal, base: baseVal, checked: false };
     });
 
-    const newInv = {
-      id: "inv_" + Date.now(),
-      ownerUid: this.state.user ? this.state.user.uid : "local",
-      ownerEmail: this.state.user ? this.state.user.email : "",
-      era: "1920",
-      name: randomized ? "Investigador Gerado" : "Novo Investigador",
-      player: this.state.user ? (this.state.user.displayName || this.state.user.email.split("@")[0]) : "",
-      occupationId: "detetive",
-      age: 28,
-      gender: "",
-      residence: "Arkham, MA",
-      birthplace: "",
-      attrs,
-      hpCurrent: hpMax,
-      sanCurrent: sanStart,
-      mpCurrent: mpMax,
-      luck,
-      mov,
-      majorWound: false,
-      unconscious: false,
-      dying: false,
-      tempInsane: false,
-      indefInsane: false,
-      skills,
-      weapons: [
-        { name: "Desarmado", skill: "Lutar (Briga)", damage: "1D3+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—" }
-      ],
-      spells: [],
-      tomes: [],
-      backstory: {
-        personalDesc: "", ideology: "", significantPeople: "", meaningfulLocations: "",
-        treasuredPossessions: "", traits: "", injuriesScars: "", phobiasManias: ""
-      },
-      keyConnection: "significantPeople",
-      equipment: "",
-      notes: ""
+    this.state.wizard = {
+      step: 1,
+      eduChecksDone: 0,
+      data: {
+        id: "inv_" + Date.now(),
+        ownerUid: this.state.user ? this.state.user.uid : "local",
+        ownerEmail: this.state.user ? this.state.user.email : "",
+        era: "1920",
+        name: "",
+        player: this.state.user ? (this.state.user.displayName || this.state.user.email.split("@")[0]) : "",
+        occupationId: "detetive",
+        age: 28,
+        gender: "",
+        residence: "Arkham, MA",
+        birthplace: "",
+        attrs,
+        luck: 50,
+        skills,
+        weapons: [
+          { name: "Desarmado", skill: "Lutar (Briga)", damage: "1D3+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—" }
+        ],
+        spells: [],
+        tomes: [],
+        backstory: {
+          personalDesc: "", ideology: "", significantPeople: "", meaningfulLocations: "",
+          treasuredPossessions: "", traits: "", injuriesScars: "", phobiasManias: ""
+        },
+        keyConnection: "significantPeople",
+        equipment: "",
+        notes: ""
+      }
     };
 
-    this.state.investigators.unshift(newInv);
-    this.saveState();
-    this.openSheet(newInv.id);
+    this.navigate("wizard");
+    this.renderWizard();
   },
 
+  cancelWizard() {
+    if (confirm("Descartar o progresso da criação deste investigador?")) {
+      this.state.wizard = null;
+      this.navigate("investigators");
+    }
+  },
+
+  goWizardStep(stepNum) {
+    if (!this.state.wizard) return;
+    this.state.wizard.step = stepNum;
+    this.renderWizard();
+  },
+
+  wizardPrev() {
+    if (!this.state.wizard) return;
+    if (this.state.wizard.step > 1) {
+      this.state.wizard.step--;
+      this.renderWizard();
+    }
+  },
+
+  wizardNext() {
+    if (!this.state.wizard) return;
+    if (this.state.wizard.step < 5) {
+      this.state.wizard.step++;
+      this.renderWizard();
+    } else {
+      this.finishWizard();
+    }
+  },
+
+  wizardRollAllAttributes() {
+    const w = this.state.wizard.data;
+    w.attrs = {
+      FOR: this.rollDice(3, 6) * 5,
+      CON: this.rollDice(3, 6) * 5,
+      TAM: (this.rollDice(2, 6) + 6) * 5,
+      DES: this.rollDice(3, 6) * 5,
+      APA: this.rollDice(3, 6) * 5,
+      INT: (this.rollDice(2, 6) + 6) * 5,
+      POD: this.rollDice(3, 6) * 5,
+      EDU: (this.rollDice(2, 6) + 6) * 5
+    };
+    w.luck = w.age <= 19
+      ? Math.max(this.rollDice(3, 6) * 5, this.rollDice(3, 6) * 5)
+      : this.rollDice(3, 6) * 5;
+    this.syncWizardSkillBases();
+    this.renderWizard();
+  },
+
+  wizardQuickFireAttributes() {
+    // Opção 5 do Livro do Guardião (pág. 48): 40, 50, 50, 50, 60, 60, 70, 80
+    const w = this.state.wizard.data;
+    w.attrs = { FOR: 50, CON: 60, TAM: 60, DES: 70, APA: 50, INT: 80, POD: 50, EDU: 40 };
+    w.luck = this.rollDice(3, 6) * 5;
+    this.syncWizardSkillBases();
+    this.renderWizard();
+  },
+
+  syncWizardSkillBases() {
+    const w = this.state.wizard.data;
+    if (w.skills["Esquivar"]) {
+      const nb = this.half(w.attrs.DES);
+      if (w.skills["Esquivar"].value === w.skills["Esquivar"].base) w.skills["Esquivar"].value = nb;
+      w.skills["Esquivar"].base = nb;
+    }
+    if (w.skills["Língua (Nativa)"]) {
+      if (w.skills["Língua (Nativa)"].value === w.skills["Língua (Nativa)"].base) w.skills["Língua (Nativa)"].value = w.attrs.EDU;
+      w.skills["Língua (Nativa)"].base = w.attrs.EDU;
+    }
+  },
+
+  wizardRollEduCheck() {
+    const w = this.state.wizard.data;
+    const roll = this.rollDice(1, 100);
+    this.state.wizard.eduChecksDone++;
+    if (roll > w.attrs.EDU) {
+      const gain = this.rollDice(1, 10);
+      w.attrs.EDU = Math.min(99, w.attrs.EDU + gain);
+      this.syncWizardSkillBases();
+      alert(`Tirou ${roll} (> ${w.attrs.EDU - gain}): EDU aumentou em +${gain} para ${w.attrs.EDU}%!`);
+    } else {
+      alert(`Tirou ${roll} (≤ ${w.attrs.EDU}): Sem aumento em EDU.`);
+    }
+    this.renderWizard();
+  },
+
+  getAgeRuleSummary(age) {
+    const a = Number(age) || 25;
+    if (a <= 19) return "15–19 anos: Reduza 5 pts entre FOR e TAM; reduza 5 pts de EDU; jogue Sorte 2× e use o maior.";
+    if (a <= 39) return "20–39 anos: Faça 1 verificação de melhoria para EDU.";
+    if (a <= 49) return "40–49 anos: Faça 2 melhorias em EDU; reduza 5 pts entre FOR/CON/DES; reduza 5 APA (-1 MOV).";
+    if (a <= 59) return "50–59 anos: Faça 3 melhorias em EDU; reduza 10 pts entre FOR/CON/DES; reduza 10 APA (-2 MOV).";
+    if (a <= 69) return "60–69 anos: Faça 4 melhorias em EDU; reduza 20 pts entre FOR/CON/DES; reduza 15 APA (-3 MOV).";
+    if (a <= 79) return "70–79 anos: Faça 4 melhorias em EDU; reduza 40 pts entre FOR/CON/DES; reduza 20 APA (-4 MOV).";
+    return "80–90 anos: Faça 4 melhorias em EDU; reduza 80 pts entre FOR/CON/DES; reduza 25 APA (-5 MOV).";
+  },
+
+  renderWizard() {
+    const wiz = this.state.wizard;
+    if (!wiz) return;
+    const w = wiz.data;
+    const step = wiz.step;
+
+    const stepTitles = [
+      "1. Atributos & Idade",
+      "2. Ocupação",
+      "3. Perícias",
+      "4. Antecedentes",
+      "5. Finanças & Revisão"
+    ];
+
+    document.getElementById("wizard-stepper").innerHTML = stepTitles.map((label, idx) => {
+      const sNum = idx + 1;
+      const cls = sNum === step ? "active" : (sNum < step ? "done" : "");
+      return `<div class="wiz-step-pill ${cls}" onclick="App.goWizardStep(${sNum})">${label}</div>`;
+    }).join("");
+
+    document.getElementById("wiz-prev-btn").style.visibility = step === 1 ? "hidden" : "visible";
+    document.getElementById("wiz-next-btn").textContent = step === 5 ? "Concluir & Abrir Ficha ✓" : "Próxima Etapa →";
+
+    const titlesFull = [
+      "Etapa 1 de 5: Identidade, Idade & Atributos",
+      "Etapa 2 de 5: Determinar a Ocupação",
+      "Etapa 3 de 5: Distribuir Pontos de Perícia",
+      "Etapa 4 de 5: Criar os Antecedentes & Conexão-Chave",
+      "Etapa 5 de 5: Equipamento, Finanças & Revisão Final"
+    ];
+    document.getElementById("wiz-header-title").textContent = titlesFull[step - 1];
+
+    const body = document.getElementById("wizard-body");
+
+    if (step === 1) {
+      const labels = {
+        FOR: "Força (3D6×5)", CON: "Constituição (3D6×5)", TAM: "Tamanho (2D6+6×5)", DES: "Destreza (3D6×5)",
+        APA: "Aparência (3D6×5)", INT: "Inteligência (2D6+6×5)", POD: "Poder (3D6×5)", EDU: "Educação (2D6+6×5)"
+      };
+      const hpMax = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+      const mpMax = this.fifth(w.attrs.POD);
+      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age);
+      const { db, build } = this.calcDamageBonusAndBuild(w.attrs.FOR, w.attrs.TAM);
+
+      body.innerHTML = `
+        <div class="identity-grid" style="margin-bottom:1.25rem;">
+          <label>Ambientação
+            <select onchange="App.state.wizard.data.era=this.value; App.renderWizard()">
+              <option value="1920" ${w.era==="1920"?"selected":""}>Era Clássica (Anos 1920)</option>
+              <option value="modern" ${w.era==="modern"?"selected":""}>Era Moderna</option>
+            </select>
+          </label>
+          <label>Nome do Investigador <input type="text" value="${this.escapeAttr(w.name)}" placeholder="Ex: Arthur Pendelton" oninput="App.state.wizard.data.name=this.value"></label>
+          <label>Jogador <input type="text" value="${this.escapeAttr(w.player)}" oninput="App.state.wizard.data.player=this.value"></label>
+          <label>Idade (15–90) <input type="number" min="15" max="90" value="${w.age}" oninput="App.state.wizard.data.age=parseInt(this.value)||25; App.renderWizard()"></label>
+          <label>Gênero <input type="text" value="${this.escapeAttr(w.gender)}" oninput="App.state.wizard.data.gender=this.value"></label>
+          <label>Residência <input type="text" value="${this.escapeAttr(w.residence)}" oninput="App.state.wizard.data.residence=this.value"></label>
+          <label>Local de Nascimento <input type="text" value="${this.escapeAttr(w.birthplace)}" oninput="App.state.wizard.data.birthplace=this.value"></label>
+        </div>
+
+        <div class="section-subbar">
+          <h3 class="block-title">Atributos Principais</h3>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-secondary" onclick="App.wizardRollAllAttributes()">🎲 Rolar Todos (Padrão)</button>
+            <button class="btn btn-sm btn-outline" onclick="App.wizardQuickFireAttributes()">⚡ Tiro Rápido (40..80)</button>
+            <button class="btn btn-sm btn-outline" onclick="App.wizardRollEduCheck()">🎓 Melhoria de EDU (${wiz.eduChecksDone} feita)</button>
+          </div>
+        </div>
+
+        <div class="attr-grid">
+          ${Object.keys(labels).map(k => {
+            const v = w.attrs[k];
+            return `
+              <div class="attr-box">
+                <label>${k}<br><small style="font-family:'Crimson Pro'; font-weight:400;">${labels[k]}</small></label>
+                <input type="number" min="5" max="99" value="${v}" oninput="App.state.wizard.data.attrs['${k}']=parseInt(this.value)||0; App.syncWizardSkillBases(); App.renderWizard()">
+                <div class="attr-fractions"><span>½: <strong>${this.half(v)}</strong></span><span>⅕: <strong>${this.fifth(v)}</strong></span></div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="finance-box">
+          <strong>Modificador de Idade (${w.age} anos):</strong> ${this.getAgeRuleSummary(w.age)}
+          <div class="combat-stats-row" style="margin-top:0.75rem; margin-bottom:0;">
+            <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
+            <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
+            <div class="stat-pill">Pontos de Magia: <strong>${mpMax}</strong></div>
+            <div class="stat-pill">Sorte: <input type="number" style="width:65px; margin:0;" value="${w.luck}" oninput="App.state.wizard.data.luck=parseInt(this.value)||0"></div>
+            <div class="stat-pill">MOV: <strong>${mov}</strong></div>
+            <div class="stat-pill">DX / Corpo: <strong>${db} / ${build}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 2) {
+      const selectedOcc = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+      const occPts = this.calcOccPointsMax(w.occupationId, w.attrs);
+
+      body.innerHTML = `
+        <p class="hint" style="margin-bottom:0.85rem;">A ocupação define como o investigador ganha a vida, sua faixa de Nível de Crédito e quais perícias recebem pontos ocupacionais.</p>
+        <div class="two-col">
+          <div>
+            <label style="font-weight:700;">Selecione a Ocupação:
+              <select style="width:100%; font-size:1.05rem; padding:0.5rem;" onchange="App.state.wizard.data.occupationId=this.value; App.renderWizard()">
+                ${COC_DATA.occupations.map(o => `<option value="${o.id}" ${o.id===w.occupationId?"selected":""}>${o.name}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+          <div class="finance-box" style="margin-bottom:0;">
+            <h4>${selectedOcc.name}</h4>
+            <p style="margin:0.4rem 0;"><strong>Pontos Ocupacionais Disponíveis:</strong> <span style="font-size:1.2rem; color:var(--accent-arkham); font-weight:700;">${occPts} pts</span> (${selectedOcc.formula})</p>
+            <p style="margin:0.4rem 0;"><strong>Faixa de Nível de Crédito:</strong> ${selectedOcc.credit[0]}% a ${selectedOcc.credit[1]}%</p>
+            <p style="margin:0.4rem 0;"><strong>Perícias Ocupacionais:</strong> ${selectedOcc.skills.join(", ")}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 3) {
+      const occ = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+      const occMax = this.calcOccPointsMax(w.occupationId, w.attrs);
+      const intMax = w.attrs.INT * 2;
+      let occUsed = 0;
+      let intUsed = 0;
+      Object.keys(w.skills).forEach(name => {
+        const sk = w.skills[name];
+        const delta = Math.max(0, sk.value - sk.base);
+        if (occ.skills.includes(name) || name === "Nível de Crédito") occUsed += delta;
+        else intUsed += delta;
+      });
+
+      const names = Object.keys(w.skills).sort((a, b) => a.localeCompare(b, "pt-BR"));
+      body.innerHTML = `
+        <div class="skills-summary-bar">
+          <div>
+            <strong>${occ.name}</strong><br>
+            <small class="hint">Perícias destacadas em verde são ocupacionais. Lembre-se de investir em Nível de Crédito (${occ.credit[0]}–${occ.credit[1]}%).</small>
+          </div>
+          <div class="points-counters">
+            <span class="pill">Ocupacionais: <strong>${occUsed}</strong> / <strong>${occMax}</strong></span>
+            <span class="pill">Interesses (INT×2): <strong>${intUsed}</strong> / <strong>${intMax}</strong></span>
+          </div>
+        </div>
+        <div class="skills-grid">
+          ${names.map(name => {
+            const sk = w.skills[name];
+            const isOcc = occ.skills.includes(name) || name === "Nível de Crédito";
+            return `
+              <div class="skill-row ${isOcc ? "occ-skill" : ""}">
+                <div class="skill-name-wrap">
+                  <span>${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
+                </div>
+                <div class="skill-vals">
+                  <input type="number" min="${sk.base}" max="99" value="${sk.value}" oninput="App.state.wizard.data.skills['${this.escapeAttr(name)}'].value=parseInt(this.value)||${sk.base}; App.renderWizard()">
+                  <span class="skill-frac">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    if (step === 4) {
+      const fields = [
+        { key: "personalDesc", label: "Descrição Pessoal" },
+        { key: "ideology", label: "Ideologia / Crenças" },
+        { key: "significantPeople", label: "Pessoas Significativas" },
+        { key: "meaningfulLocations", label: "Locais Importantes" },
+        { key: "treasuredPossessions", label: "Pertences Queridos" },
+        { key: "traits", label: "Características" }
+      ];
+      body.innerHTML = `
+        <p class="hint">Preencha ao menos três categorias e marque a estrela (★) na sua <strong>Conexão-Chave</strong> (a coisa mais importante da vida do investigador, usada para recuperar Sanidade).</p>
+        <div class="backstory-grid">
+          ${fields.map(f => {
+            const isKey = w.keyConnection === f.key;
+            return `
+              <div class="backstory-item ${isKey ? "key-connection" : ""}">
+                <div class="backstory-head">
+                  <label>${f.label}</label>
+                  <button class="star-btn ${isKey ? "active" : ""}" onclick="App.state.wizard.data.keyConnection='${f.key}'; App.renderWizard()">★</button>
+                </div>
+                <textarea rows="3" oninput="App.state.wizard.data.backstory['${f.key}']=this.value">${this.escapeHtml(w.backstory[f.key] || "")}</textarea>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    if (step === 5) {
+      const nc = w.skills["Nível de Crédito"] ? w.skills["Nível de Crédito"].value : 0;
+      const fin = this.calcFinances(nc, w.era);
+      const occ = COC_DATA.occupations.find(o => o.id === w.occupationId);
+
+      body.innerHTML = `
+        <div class="finance-box">
+          <h4>Resumo Financeiro (Nível de Crédito: ${nc}%)</h4>
+          <div class="finance-grid">
+            <div class="fin-item"><span>Padrão de Vida</span><strong>${fin.tier}</strong></div>
+            <div class="fin-item"><span>Nível de Gastos</span><strong>${fin.spending}</strong></div>
+            <div class="fin-item"><span>Dinheiro em Mãos</span><strong>${fin.cash}</strong></div>
+            <div class="fin-item"><span>Patrimônio</span><strong>${fin.assets}</strong></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <h4>Equipamento Inicial &amp; Pertences</h4>
+            <textarea rows="7" placeholder="Anote itens ligados à ocupação e padrão de vida..." oninput="App.state.wizard.data.equipment=this.value">${this.escapeHtml(w.equipment || "")}</textarea>
+          </div>
+          <div class="derived-card">
+            <h4>Conferência Final do Dossiê</h4>
+            <p style="margin-top:0.5rem;"><strong>Nome:</strong> ${this.escapeHtml(w.name || "Sem Nome")}</p>
+            <p><strong>Ocupação:</strong> ${occ ? occ.name : "—"} (${w.age} anos)</p>
+            <p><strong>PV:</strong> ${Math.floor((w.attrs.CON + w.attrs.TAM) / 10)} &bull; <strong>SAN:</strong> ${w.attrs.POD} &bull; <strong>PM:</strong> ${this.fifth(w.attrs.POD)} &bull; <strong>Sorte:</strong> ${w.luck}</p>
+            <p class="hint" style="margin-top:0.75rem;">Ao clicar em <strong>Concluir &amp; Abrir Ficha</strong>, o dossiê será salvo e você terá acesso ao painel completo de jogo, combate, grimório e fase de desenvolvimento.</p>
+          </div>
+        </div>
+      `;
+    }
+  },
+
+  finishWizard() {
+    const w = this.state.wizard.data;
+    if (!w.name.trim()) w.name = "Investigador Sem Nome";
+    w.hpCurrent = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+    w.sanCurrent = w.attrs.POD;
+    w.mpCurrent = this.fifth(w.attrs.POD);
+    w.mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age);
+    w.majorWound = false;
+    w.unconscious = false;
+    w.dying = false;
+    w.tempInsane = false;
+    w.indefInsane = false;
+
+    this.state.investigators.unshift(w);
+    this.state.wizard = null;
+    this.saveState();
+    this.openSheet(w.id);
+  },
+
+  /* ==================== BIBLIOTECA & FICHA PÓS-CRIAÇÃO ==================== */
   deleteInvestigator(id, event) {
     if (event) event.stopPropagation();
-    if (!confirm("Tem certeza que deseja excluir esta ficha permanentemente?")) return;
+    if (!confirm("Excluir esta ficha permanentemente?")) return;
     this.state.investigators = this.state.investigators.filter(i => i.id !== id);
     this.saveState();
     this.renderInvestigatorList();
@@ -310,7 +626,7 @@ const App = {
   renderInvestigatorList() {
     const container = document.getElementById("investigator-list");
     if (!this.state.investigators.length) {
-      container.innerHTML = `<div class="empty-state"><h3>Nenhum Investigador Arquivado</h3><p>Clique em <strong>+ Nova Ficha em Branco</strong> ou <strong>Gerar Aleatório</strong> para começar.</p></div>`;
+      container.innerHTML = `<div class="empty-state"><h3>Nenhum Investigador Arquivado</h3><p>Clique em <strong>+ Criar Investigador (Wizard 5 Etapas)</strong> para montar sua primeira ficha.</p></div>`;
       return;
     }
 
@@ -331,7 +647,7 @@ const App = {
             </p>
           </div>
           <div class="btn-group">
-            <button class="btn btn-sm btn-primary" onclick="App.openSheet('${inv.id}')">Abrir Dossiê</button>
+            <button class="btn btn-sm btn-primary" onclick="App.openSheet('${inv.id}')">Abrir Ficha</button>
             <button class="btn btn-sm btn-danger" onclick="App.deleteInvestigator('${inv.id}', event)">Excluir</button>
           </div>
         </article>
@@ -348,14 +664,7 @@ const App = {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
 
-    document.getElementById("sheet-era").value = inv.era || "1920";
-    document.getElementById("f-name").value = inv.name || "";
-    document.getElementById("f-player").value = inv.player || "";
-    document.getElementById("f-occupation").value = inv.occupationId || "detetive";
-    document.getElementById("f-age").value = inv.age || 28;
-    document.getElementById("f-gender").value = inv.gender || "";
-    document.getElementById("f-residence").value = inv.residence || "";
-    document.getElementById("f-birthplace").value = inv.birthplace || "";
+    this.refreshSheetHeader(inv);
     document.getElementById("f-equipment").value = inv.equipment || "";
     document.getElementById("f-notes").value = inv.notes || "";
 
@@ -374,6 +683,104 @@ const App = {
     this.navigate("sheet");
   },
 
+  refreshSheetHeader(inv) {
+    const occ = COC_DATA.occupations.find(o => o.id === inv.occupationId);
+    document.getElementById("sheet-era-stamp").textContent = `CHAMADO DE CTHULHU 7E • ${inv.era === "modern" ? "ERA MODERNA" : "ANOS 1920"}`;
+    document.getElementById("sheet-title-name").textContent = inv.name || "Investigador Sem Nome";
+    document.getElementById("sheet-subtitle-meta").textContent = `${occ ? occ.name : "Sem Ocupação"} • ${inv.age} anos • Jogador: ${inv.player || "—"} • Residência: ${inv.residence || "—"}`;
+  },
+
+  openIdentityEditorModal() {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    const html = `
+      <form onsubmit="App.saveIdentityEditor(event)" class="identity-grid">
+        <label>Ambientação
+          <select id="ed-era">
+            <option value="1920" ${inv.era==="1920"?"selected":""}>Anos 1920</option>
+            <option value="modern" ${inv.era==="modern"?"selected":""}>Era Moderna</option>
+          </select>
+        </label>
+        <label>Nome <input type="text" id="ed-name" value="${this.escapeAttr(inv.name)}"></label>
+        <label>Jogador <input type="text" id="ed-player" value="${this.escapeAttr(inv.player)}"></label>
+        <label>Ocupação
+          <select id="ed-occ">
+            ${COC_DATA.occupations.map(o => `<option value="${o.id}" ${o.id===inv.occupationId?"selected":""}>${o.name}</option>`).join("")}
+          </select>
+        </label>
+        <label>Idade <input type="number" id="ed-age" value="${inv.age}"></label>
+        <label>Gênero <input type="text" id="ed-gender" value="${this.escapeAttr(inv.gender)}"></label>
+        <label>Residência <input type="text" id="ed-res" value="${this.escapeAttr(inv.residence)}"></label>
+        <label>Local de Nasc. <input type="text" id="ed-birth" value="${this.escapeAttr(inv.birthplace)}"></label>
+        <div style="grid-column:1/-1; margin-top:0.5rem;">
+          <button type="submit" class="btn btn-primary">Salvar Identidade</button>
+        </div>
+      </form>
+    `;
+    this.openModal("Editar Identidade do Investigador", html);
+  },
+
+  saveIdentityEditor(e) {
+    e.preventDefault();
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    inv.era = document.getElementById("ed-era").value;
+    inv.name = document.getElementById("ed-name").value;
+    inv.player = document.getElementById("ed-player").value;
+    inv.occupationId = document.getElementById("ed-occ").value;
+    inv.age = parseInt(document.getElementById("ed-age").value, 10) || 28;
+    inv.gender = document.getElementById("ed-gender").value;
+    inv.residence = document.getElementById("ed-res").value;
+    inv.birthplace = document.getElementById("ed-birth").value;
+    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
+
+    this.refreshSheetHeader(inv);
+    this.recalcDerived();
+    this.renderSkills();
+    this.syncInvestigatorToJoinedCampaigns(inv);
+    this.saveState();
+    this.closeModal();
+  },
+
+  openAttributesEditorModal() {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    const keys = ["FOR", "CON", "TAM", "DES", "APA", "INT", "POD", "EDU"];
+    const html = `
+      <form onsubmit="App.saveAttributesEditor(event)" class="attr-grid">
+        ${keys.map(k => `
+          <div class="attr-box">
+            <label>${k}</label>
+            <input type="number" id="ed-attr-${k}" value="${inv.attrs[k]}">
+          </div>
+        `).join("")}
+        <div style="grid-column:1/-1; margin-top:0.5rem;">
+          <button type="submit" class="btn btn-primary">Salvar Atributos</button>
+        </div>
+      </form>
+    `;
+    this.openModal("Editar Atributos", html);
+  },
+
+  saveAttributesEditor(e) {
+    e.preventDefault();
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    ["FOR", "CON", "TAM", "DES", "APA", "INT", "POD", "EDU"].forEach(k => {
+      inv.attrs[k] = parseInt(document.getElementById(`ed-attr-${k}`).value, 10) || 0;
+    });
+    if (inv.skills["Esquivar"]) inv.skills["Esquivar"].base = this.half(inv.attrs.DES);
+    if (inv.skills["Língua (Nativa)"]) inv.skills["Língua (Nativa)"].base = inv.attrs.EDU;
+    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
+
+    this.renderAttributes();
+    this.recalcDerived();
+    this.renderSkills();
+    this.syncInvestigatorToJoinedCampaigns(inv);
+    this.saveState();
+    this.closeModal();
+  },
+
   switchSheetTab(tabId) {
     document.querySelectorAll(".stab").forEach(b => b.classList.toggle("active", b.dataset.stab === tabId));
     document.querySelectorAll(".stab-content").forEach(c => c.classList.toggle("active", c.id === `stab-${tabId}`));
@@ -383,17 +790,7 @@ const App = {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
     inv[field] = value;
-    if (field === "age") inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
     this.recalcDerived();
-    this.syncInvestigatorToJoinedCampaigns(inv);
-    this.saveState();
-  },
-
-  changeOccupation(occId) {
-    const inv = this.getCurrentInvestigator();
-    if (!inv) return;
-    inv.occupationId = occId;
-    this.renderSkills();
     this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
@@ -410,7 +807,7 @@ const App = {
       return `
         <div class="attr-box">
           <label>${key} <small>(${labels[key]})</small></label>
-          <input type="number" min="0" max="200" value="${val}" oninput="App.updateAttribute('${key}', parseInt(this.value)||0)">
+          <div class="attr-big-val">${val}</div>
           <div class="attr-fractions">
             <span>½: <strong>${this.half(val)}</strong></span>
             <span>⅕: <strong>${this.fifth(val)}</strong></span>
@@ -418,27 +815,6 @@ const App = {
         </div>
       `;
     }).join("");
-  },
-
-  updateAttribute(key, value) {
-    const inv = this.getCurrentInvestigator();
-    if (!inv) return;
-    inv.attrs[key] = value;
-    if (key === "DES" && inv.skills["Esquivar"]) {
-      const newBase = this.half(value);
-      if (inv.skills["Esquivar"].value === inv.skills["Esquivar"].base) inv.skills["Esquivar"].value = newBase;
-      inv.skills["Esquivar"].base = newBase;
-    }
-    if (key === "EDU" && inv.skills["Língua (Nativa)"]) {
-      if (inv.skills["Língua (Nativa)"].value === inv.skills["Língua (Nativa)"].base) inv.skills["Língua (Nativa)"].value = value;
-      inv.skills["Língua (Nativa)"].base = value;
-    }
-    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
-    this.renderAttributes();
-    this.recalcDerived();
-    this.renderSkills();
-    this.syncInvestigatorToJoinedCampaigns(inv);
-    this.saveState();
   },
 
   recalcDerived() {
@@ -479,26 +855,6 @@ const App = {
     if (!inv) return;
 
     const occ = COC_DATA.occupations.find(o => o.id === inv.occupationId) || COC_DATA.occupations[0];
-    document.getElementById("occ-name-display").textContent = occ.name;
-    document.getElementById("occ-skills-hint").textContent = `Perícias Ocupacionais: ${occ.skills.join(", ")} + Nível de Crédito (${occ.credit[0]}–${occ.credit[1]}%)`;
-    document.getElementById("nc-range-hint").textContent = `${occ.credit[0]}–${occ.credit[1]}%`;
-
-    const occMax = this.calcOccPointsMax(inv.occupationId, inv.attrs);
-    const intMax = inv.attrs.INT * 2;
-    document.getElementById("pts-occ-max").textContent = occMax;
-    document.getElementById("pts-int-max").textContent = intMax;
-
-    let occUsed = 0;
-    let intUsed = 0;
-    Object.keys(inv.skills).forEach(name => {
-      const sk = inv.skills[name];
-      const delta = Math.max(0, sk.value - sk.base);
-      if (occ.skills.includes(name) || name === "Nível de Crédito") occUsed += delta;
-      else intUsed += delta;
-    });
-    document.getElementById("pts-occ-used").textContent = occUsed;
-    document.getElementById("pts-int-used").textContent = intUsed;
-
     const search = (document.getElementById("skill-search").value || "").toLowerCase();
     const onlyOcc = document.getElementById("skill-only-occ").checked;
     const onlyMod = document.getElementById("skill-only-modified").checked;
@@ -714,7 +1070,7 @@ const App = {
     this.saveState();
   },
 
-  /* ==================== ANTECEDENTES ==================== */
+  /* ==================== ANTECEDENTES & EDITOR DEDICADO ==================== */
   renderBackstory() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
@@ -731,71 +1087,66 @@ const App = {
 
     document.getElementById("backstory-grid").innerHTML = fields.map(f => {
       const isKey = f.canKey && inv.keyConnection === f.key;
+      const val = inv.backstory[f.key] || "";
       return `
         <div class="backstory-item ${isKey ? "key-connection" : ""}">
           <div class="backstory-head">
             <label>${f.label}</label>
-            ${f.canKey ? `<button class="star-btn ${isKey ? "active" : ""}" title="Definir como Conexão-Chave" onclick="App.setKeyConnection('${f.key}')">★</button>` : ""}
+            ${f.canKey ? `<span class="star-btn ${isKey ? "active" : ""}">★</span>` : ""}
           </div>
-          <textarea rows="3" oninput="App.updateBackstory('${f.key}', this.value)">${this.escapeHtml(inv.backstory[f.key] || "")}</textarea>
+          <p style="font-size:0.94rem; white-space:pre-wrap;">${val ? this.escapeHtml(val) : '<span class="hint">Não preenchido.</span>'}</p>
         </div>
       `;
     }).join("");
   },
 
-  updateBackstory(key, val) {
+  openBackstoryEditorModal() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    inv.backstory[key] = val;
-    this.saveState();
-  },
+    const fields = [
+      { key: "personalDesc", label: "Descrição Pessoal", canKey: true },
+      { key: "ideology", label: "Ideologia / Crenças", canKey: true },
+      { key: "significantPeople", label: "Pessoas Significativas", canKey: true },
+      { key: "meaningfulLocations", label: "Locais Importantes", canKey: true },
+      { key: "treasuredPossessions", label: "Pertences Queridos", canKey: true },
+      { key: "traits", label: "Características", canKey: true },
+      { key: "injuriesScars", label: "Ferimentos & Cicatrizes", canKey: false },
+      { key: "phobiasManias", label: "Fobias & Manias", canKey: false }
+    ];
 
-  setKeyConnection(key) {
-    const inv = this.getCurrentInvestigator();
-    if (!inv) return;
-    inv.keyConnection = key;
-    this.renderBackstory();
-    this.saveState();
-  },
-
-  /* ==================== MODIFICADORES DE IDADE & DESENVOLVIMENTO ==================== */
-  openAgeModal() {
-    const inv = this.getCurrentInvestigator();
-    if (!inv) return;
     const html = `
-      <p>Idade atual: <strong>${inv.age} anos</strong>. Segundo o Capítulo 3 (pág. 32):</p>
-      <ul style="margin:0.75rem 0 1rem 1.2rem; font-size:0.92rem;">
-        <li><strong>15–19 anos:</strong> -5 pts entre FOR/TAM, -5 EDU, jogue Sorte 2× e use o maior.</li>
-        <li><strong>20–39 anos:</strong> 1 verificação de melhoria em EDU.</li>
-        <li><strong>40–49 anos:</strong> 2 melhorias em EDU, -5 pts entre FOR/CON/DES, -5 APA, -1 MOV.</li>
-        <li><strong>50–59 anos:</strong> 3 melhorias em EDU, -10 pts entre FOR/CON/DES, -10 APA, -2 MOV.</li>
-        <li><strong>60–69 anos:</strong> 4 melhorias em EDU, -20 pts entre FOR/CON/DES, -15 APA, -3 MOV.</li>
-        <li><strong>70–79 anos:</strong> 4 melhorias em EDU, -40 pts entre FOR/CON/DES, -20 APA, -4 MOV.</li>
-        <li><strong>80–90 anos:</strong> 4 melhorias em EDU, -80 pts entre FOR/CON/DES, -25 APA, -5 MOV.</li>
-      </ul>
-      <button class="btn btn-primary" onclick="App.rollEduImprovement()">Rolar Verificação de Melhoria de EDU (1D100 > ${inv.attrs.EDU})</button>
-      <div id="edu-roll-result" style="margin-top:0.75rem; font-weight:700;"></div>
+      <form onsubmit="App.saveBackstoryEditor(event)" style="display:flex; flex-direction:column; gap:0.75rem;">
+        <label>Conexão-Chave (★)
+          <select id="ed-key-conn">
+            ${fields.filter(f => f.canKey).map(f => `<option value="${f.key}" ${inv.keyConnection===f.key?"selected":""}>${f.label}</option>`).join("")}
+          </select>
+        </label>
+        ${fields.map(f => `
+          <label style="font-weight:700;">${f.label}
+            <textarea id="ed-bs-${f.key}" rows="2" style="width:100%;">${this.escapeHtml(inv.backstory[f.key] || "")}</textarea>
+          </label>
+        `).join("")}
+        <button type="submit" class="btn btn-primary">Salvar Antecedentes</button>
+      </form>
     `;
-    this.openModal("Modificadores de Idade", html);
+    this.openModal("Editar Antecedentes", html);
   },
 
-  rollEduImprovement() {
+  saveBackstoryEditor(e) {
+    e.preventDefault();
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const roll = this.rollDice(1, 100);
-    const out = document.getElementById("edu-roll-result");
-    if (roll > inv.attrs.EDU) {
-      const gain = this.rollDice(1, 10);
-      inv.attrs.EDU = Math.min(99, inv.attrs.EDU + gain);
-      this.renderAttributes();
-      this.renderSkills();
-      this.saveState();
-      out.textContent = `Tirou ${roll} (> ${inv.attrs.EDU - gain}): Sucesso! EDU aumentou em +${gain} para ${inv.attrs.EDU}%.`;
-    } else {
-      out.textContent = `Tirou ${roll} (≤ ${inv.attrs.EDU}): Sem melhoria em EDU.`;
-    }
+    inv.keyConnection = document.getElementById("ed-key-conn").value;
+    ["personalDesc", "ideology", "significantPeople", "meaningfulLocations", "treasuredPossessions", "traits", "injuriesScars", "phobiasManias"].forEach(k => {
+      inv.backstory[k] = document.getElementById(`ed-bs-${k}`).value;
+    });
+    this.renderBackstory();
+    this.syncInvestigatorToJoinedCampaigns(inv);
+    this.saveState();
+    this.closeModal();
   },
 
+  /* ==================== FASE DE DESENVOLVIMENTO ==================== */
   openDevPhaseModal() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
@@ -1028,7 +1379,7 @@ const App = {
       title: title.trim(),
       era,
       clues: "",
-      roster: [] // [{ investigatorId, ownerUid, ownerEmail, snapshot }]
+      roster: []
     };
 
     if (window.FirebaseService) {
@@ -1079,7 +1430,7 @@ const App = {
     }
 
     if (!window.FirebaseService) {
-      alert("Conecte o Firebase em firebase-service.js para entrar em campanhas online.");
+      alert("Serviço Firebase não inicializado.");
       return;
     }
 
@@ -1090,7 +1441,6 @@ const App = {
       return;
     }
 
-    // Limpa o parâmetro ?join da URL sem recarregar
     window.history.replaceState({}, document.title, window.location.pathname);
     this.state.pendingJoinCampaignId = null;
     this.openJoinCampaignModal(camp);
@@ -1108,7 +1458,7 @@ const App = {
       </label>
       <div class="btn-group">
         ${this.state.investigators.length ? `<button class="btn btn-primary" onclick="App.confirmJoinCampaign('${camp.id}')">Entrar na Campanha com este Investigador</button>` : ""}
-        <button class="btn btn-secondary" onclick="App.closeModal(); App.navigate('investigators');">Criar Investigador Primeiro</button>
+        <button class="btn btn-secondary" onclick="App.closeModal(); App.startWizard();">Criar Investigador no Wizard</button>
       </div>
     `;
     this.openModal("Convite para Campanha", html);
