@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO • V4 COM WIZARD)
+   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO • EDIÇÃO LIVRE)
    ========================================================================== */
 
 const App = {
@@ -153,15 +153,11 @@ const App = {
     }
   },
 
-  /* ==================== CÁLCULOS OFICIAIS CoC 7e ==================== */
-  parseNumInput(raw, fallback = 0, min = null, max = null) {
-    const trimmed = String(raw ?? "").trim();
-    if (trimmed === "") return fallback;
-    let n = parseInt(trimmed, 10);
-    if (Number.isNaN(n)) n = fallback;
-    if (min !== null && n < min) n = min;
-    if (max !== null && n > max) n = max;
-    return n;
+  /* ==================== CÁLCULOS & ENTRADA NUMÉRICA LIVRE ==================== */
+  // Retorna null quando o campo está vazio para permitir apagar tudo sem preencher sozinho
+  readDigitsOnly(raw) {
+    const clean = String(raw ?? "").replace(/\D+/g, "");
+    return clean === "" ? null : parseInt(clean, 10);
   },
 
   rollDice(count, sides) {
@@ -332,7 +328,6 @@ const App = {
   },
 
   wizardQuickFireAttributes() {
-    // Opção 5 do Livro do Guardião (pág. 48): 40, 50, 50, 50, 60, 60, 70, 80
     const w = this.state.wizard.data;
     w.attrs = { FOR: 50, CON: 60, TAM: 60, DES: 70, APA: 50, INT: 80, POD: 50, EDU: 40 };
     w.luck = this.rollDice(3, 6) * 5;
@@ -366,6 +361,84 @@ const App = {
       alert(`Tirou ${roll} (≤ ${w.attrs.EDU}): Sem aumento em EDU.`);
     }
     this.renderWizard();
+  },
+
+  onWizardAttrLive(key, inputEl) {
+    if (!this.state.wizard) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    this.state.wizard.data.attrs[key] = parsed === null ? 0 : parsed;
+    this.syncWizardSkillBases();
+    this.updateWizardComputedPreview();
+  },
+
+  onWizardAgeLive(inputEl) {
+    if (!this.state.wizard) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    this.state.wizard.data.age = parsed === null ? 0 : parsed;
+    this.updateWizardComputedPreview();
+  },
+
+  onWizardLuckLive(inputEl) {
+    if (!this.state.wizard) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    this.state.wizard.data.luck = parsed === null ? 0 : parsed;
+  },
+
+  onWizardSkillLive(encodedName, inputEl) {
+    if (!this.state.wizard) return;
+    const name = decodeURIComponent(encodedName);
+    const sk = this.state.wizard.data.skills[name];
+    if (!sk) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    sk.value = parsed === null ? 0 : parsed;
+    const fracEl = document.getElementById("wfrac-" + encodedName);
+    if (fracEl) fracEl.textContent = `${this.half(sk.value)}/${this.fifth(sk.value)}`;
+    this.updateWizardPointsSummary();
+  },
+
+  updateWizardComputedPreview() {
+    if (!this.state.wizard || this.state.wizard.step !== 1) return;
+    const w = this.state.wizard.data;
+    ["FOR", "CON", "TAM", "DES", "APA", "INT", "POD", "EDU"].forEach(k => {
+      const f = document.getElementById(`wattr-frac-${k}`);
+      if (f) f.innerHTML = `<span>½: <strong>${this.half(w.attrs[k])}</strong></span><span>⅕: <strong>${this.fifth(w.attrs[k])}</strong></span>`;
+    });
+    const box = document.getElementById("wiz-derived-preview");
+    if (box) {
+      const hpMax = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+      const mpMax = this.fifth(w.attrs.POD);
+      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25);
+      const { db, build } = this.calcDamageBonusAndBuild(w.attrs.FOR, w.attrs.TAM);
+      box.innerHTML = `
+        <strong>Modificador de Idade (${w.age || 0} anos):</strong> ${this.getAgeRuleSummary(w.age || 25)}
+        <div class="combat-stats-row" style="margin-top:0.75rem; margin-bottom:0;">
+          <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
+          <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
+          <div class="stat-pill">Pontos de Magia: <strong>${mpMax}</strong></div>
+          <div class="stat-pill">Sorte: <input type="text" inputmode="numeric" style="width:65px; margin:0;" value="${w.luck}" oninput="App.onWizardLuckLive(this)"></div>
+          <div class="stat-pill">MOV: <strong>${mov}</strong></div>
+          <div class="stat-pill">DX / Corpo: <strong>${db} / ${build}</strong></div>
+        </div>
+      `;
+    }
+  },
+
+  updateWizardPointsSummary() {
+    if (!this.state.wizard || this.state.wizard.step !== 3) return;
+    const w = this.state.wizard.data;
+    const occ = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+    let occUsed = 0;
+    let intUsed = 0;
+    Object.keys(w.skills).forEach(name => {
+      const sk = w.skills[name];
+      const delta = Math.max(0, sk.value - sk.base);
+      if (occ.skills.includes(name) || name === "Nível de Crédito") occUsed += delta;
+      else intUsed += delta;
+    });
+    const occUsedEl = document.getElementById("w-occ-used");
+    const intUsedEl = document.getElementById("w-int-used");
+    if (occUsedEl) occUsedEl.textContent = occUsed;
+    if (intUsedEl) intUsedEl.textContent = intUsed;
   },
 
   getAgeRuleSummary(age) {
@@ -420,20 +493,20 @@ const App = {
       };
       const hpMax = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
       const mpMax = this.fifth(w.attrs.POD);
-      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age);
+      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25);
       const { db, build } = this.calcDamageBonusAndBuild(w.attrs.FOR, w.attrs.TAM);
 
       body.innerHTML = `
         <div class="identity-grid" style="margin-bottom:1.25rem;">
           <label>Ambientação
-            <select onchange="App.state.wizard.data.era=this.value; App.renderWizard()">
+            <select onchange="App.state.wizard.data.era=this.value">
               <option value="1920" ${w.era==="1920"?"selected":""}>Era Clássica (Anos 1920)</option>
               <option value="modern" ${w.era==="modern"?"selected":""}>Era Moderna</option>
             </select>
           </label>
           <label>Nome do Investigador <input type="text" value="${this.escapeAttr(w.name)}" placeholder="Ex: Arthur Pendelton" oninput="App.state.wizard.data.name=this.value"></label>
           <label>Jogador <input type="text" value="${this.escapeAttr(w.player)}" oninput="App.state.wizard.data.player=this.value"></label>
-          <label>Idade (15–90) <input type="number" min="15" max="90" value="${w.age}" onchange="App.state.wizard.data.age=App.parseNumInput(this.value, 25, 15, 90); App.renderWizard()"></label>
+          <label>Idade (15–90) <input type="text" inputmode="numeric" value="${w.age}" oninput="App.onWizardAgeLive(this)"></label>
           <label>Gênero <input type="text" value="${this.escapeAttr(w.gender)}" oninput="App.state.wizard.data.gender=this.value"></label>
           <label>Residência <input type="text" value="${this.escapeAttr(w.residence)}" oninput="App.state.wizard.data.residence=this.value"></label>
           <label>Local de Nascimento <input type="text" value="${this.escapeAttr(w.birthplace)}" oninput="App.state.wizard.data.birthplace=this.value"></label>
@@ -454,20 +527,20 @@ const App = {
             return `
               <div class="attr-box">
                 <label>${k}<br><small style="font-family:'Crimson Pro'; font-weight:400;">${labels[k]}</small></label>
-                <input type="number" min="5" max="99" value="${v}" onchange="App.state.wizard.data.attrs['${k}']=App.parseNumInput(this.value, 0, 0, 999); App.syncWizardSkillBases(); App.renderWizard()">
-                <div class="attr-fractions"><span>½: <strong>${this.half(v)}</strong></span><span>⅕: <strong>${this.fifth(v)}</strong></span></div>
+                <input type="text" inputmode="numeric" value="${v}" oninput="App.onWizardAttrLive('${k}', this)">
+                <div class="attr-fractions" id="wattr-frac-${k}"><span>½: <strong>${this.half(v)}</strong></span><span>⅕: <strong>${this.fifth(v)}</strong></span></div>
               </div>
             `;
           }).join("")}
         </div>
 
-        <div class="finance-box">
+        <div class="finance-box" id="wiz-derived-preview">
           <strong>Modificador de Idade (${w.age} anos):</strong> ${this.getAgeRuleSummary(w.age)}
           <div class="combat-stats-row" style="margin-top:0.75rem; margin-bottom:0;">
             <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
             <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
             <div class="stat-pill">Pontos de Magia: <strong>${mpMax}</strong></div>
-            <div class="stat-pill">Sorte: <input type="number" style="width:65px; margin:0;" value="${w.luck}" onchange="App.state.wizard.data.luck=App.parseNumInput(this.value, 0, 0, 99)"></div>
+            <div class="stat-pill">Sorte: <input type="text" inputmode="numeric" style="width:65px; margin:0;" value="${w.luck}" oninput="App.onWizardLuckLive(this)"></div>
             <div class="stat-pill">MOV: <strong>${mov}</strong></div>
             <div class="stat-pill">DX / Corpo: <strong>${db} / ${build}</strong></div>
           </div>
@@ -520,22 +593,23 @@ const App = {
             <small class="hint">Perícias destacadas em verde são ocupacionais. Lembre-se de investir em Nível de Crédito (${occ.credit[0]}–${occ.credit[1]}%).</small>
           </div>
           <div class="points-counters">
-            <span class="pill">Ocupacionais: <strong>${occUsed}</strong> / <strong>${occMax}</strong></span>
-            <span class="pill">Interesses (INT×2): <strong>${intUsed}</strong> / <strong>${intMax}</strong></span>
+            <span class="pill">Ocupacionais: <strong id="w-occ-used">${occUsed}</strong> / <strong>${occMax}</strong></span>
+            <span class="pill">Interesses (INT×2): <strong id="w-int-used">${intUsed}</strong> / <strong>${intMax}</strong></span>
           </div>
         </div>
         <div class="skills-grid">
           ${names.map(name => {
             const sk = w.skills[name];
             const isOcc = occ.skills.includes(name) || name === "Nível de Crédito";
+            const enc = encodeURIComponent(name);
             return `
               <div class="skill-row ${isOcc ? "occ-skill" : ""}">
                 <div class="skill-name-wrap">
                   <span>${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
                 </div>
                 <div class="skill-vals">
-                  <input type="number" min="${sk.base}" max="99" value="${sk.value}" onchange="App.state.wizard.data.skills['${this.escapeAttr(name)}'].value=App.parseNumInput(this.value, ${sk.base}, 0, 99); App.renderWizard()">
-                  <span class="skill-frac">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
+                  <input type="text" inputmode="numeric" value="${sk.value}" oninput="App.onWizardSkillLive('${enc}', this)">
+                  <span class="skill-frac" id="wfrac-${enc}">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
                 </div>
               </div>
             `;
@@ -596,7 +670,7 @@ const App = {
           <div class="derived-card">
             <h4>Conferência Final do Dossiê</h4>
             <p style="margin-top:0.5rem;"><strong>Nome:</strong> ${this.escapeHtml(w.name || "Sem Nome")}</p>
-            <p><strong>Ocupação:</strong> ${occ ? occ.name : "—"} (${w.age} anos)</p>
+            <p><strong>Ocupação:</strong> ${occ ? occ.name : "—"} (${w.age || 25} anos)</p>
             <p><strong>PV:</strong> ${Math.floor((w.attrs.CON + w.attrs.TAM) / 10)} &bull; <strong>SAN:</strong> ${w.attrs.POD} &bull; <strong>PM:</strong> ${this.fifth(w.attrs.POD)} &bull; <strong>Sorte:</strong> ${w.luck}</p>
             <p class="hint" style="margin-top:0.75rem;">Ao clicar em <strong>Concluir &amp; Abrir Ficha</strong>, o dossiê será salvo e você terá acesso ao painel completo de jogo, combate, grimório e fase de desenvolvimento.</p>
           </div>
@@ -608,6 +682,7 @@ const App = {
   finishWizard() {
     const w = this.state.wizard.data;
     if (!w.name.trim()) w.name = "Investigador Sem Nome";
+    if (!w.age || w.age < 15) w.age = 25;
     w.hpCurrent = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
     w.sanCurrent = w.attrs.POD;
     w.mpCurrent = this.fifth(w.attrs.POD);
@@ -718,7 +793,7 @@ const App = {
             ${COC_DATA.occupations.map(o => `<option value="${o.id}" ${o.id===inv.occupationId?"selected":""}>${o.name}</option>`).join("")}
           </select>
         </label>
-        <label>Idade <input type="number" id="ed-age" value="${inv.age}"></label>
+        <label>Idade <input type="text" inputmode="numeric" id="ed-age" value="${inv.age}"></label>
         <label>Gênero <input type="text" id="ed-gender" value="${this.escapeAttr(inv.gender)}"></label>
         <label>Residência <input type="text" id="ed-res" value="${this.escapeAttr(inv.residence)}"></label>
         <label>Local de Nasc. <input type="text" id="ed-birth" value="${this.escapeAttr(inv.birthplace)}"></label>
@@ -738,7 +813,7 @@ const App = {
     inv.name = document.getElementById("ed-name").value;
     inv.player = document.getElementById("ed-player").value;
     inv.occupationId = document.getElementById("ed-occ").value;
-    inv.age = parseInt(document.getElementById("ed-age").value, 10) || 28;
+    inv.age = this.readDigitsOnly(document.getElementById("ed-age").value) ?? 28;
     inv.gender = document.getElementById("ed-gender").value;
     inv.residence = document.getElementById("ed-res").value;
     inv.birthplace = document.getElementById("ed-birth").value;
@@ -761,7 +836,7 @@ const App = {
         ${keys.map(k => `
           <div class="attr-box">
             <label>${k}</label>
-            <input type="number" id="ed-attr-${k}" value="${inv.attrs[k]}">
+            <input type="text" inputmode="numeric" id="ed-attr-${k}" value="${inv.attrs[k]}">
           </div>
         `).join("")}
         <div style="grid-column:1/-1; margin-top:0.5rem;">
@@ -777,7 +852,7 @@ const App = {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
     ["FOR", "CON", "TAM", "DES", "APA", "INT", "POD", "EDU"].forEach(k => {
-      inv.attrs[k] = parseInt(document.getElementById(`ed-attr-${k}`).value, 10) || 0;
+      inv.attrs[k] = this.readDigitsOnly(document.getElementById(`ed-attr-${k}`).value) ?? 0;
     });
     if (inv.skills["Esquivar"]) inv.skills["Esquivar"].base = this.half(inv.attrs.DES);
     if (inv.skills["Língua (Nativa)"]) inv.skills["Língua (Nativa)"].base = inv.attrs.EDU;
@@ -794,6 +869,19 @@ const App = {
   switchSheetTab(tabId) {
     document.querySelectorAll(".stab").forEach(b => b.classList.toggle("active", b.dataset.stab === tabId));
     document.querySelectorAll(".stab-content").forEach(c => c.classList.toggle("active", c.id === `stab-${tabId}`));
+  },
+
+  handleSheetNumInput(field, inputEl, fallback = 0, min = 0, max = 999) {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    let val = parsed === null ? fallback : parsed;
+    if (val < min) val = min;
+    if (val > max) val = max;
+    inv[field] = val;
+    this.recalcDerived();
+    this.syncInvestigatorToJoinedCampaigns(inv);
+    this.saveState();
   },
 
   updateSheetField(field, value) {
@@ -835,15 +923,19 @@ const App = {
     const mythosVal = inv.skills["Mythos de Cthulhu"] ? inv.skills["Mythos de Cthulhu"].value : 0;
     const sanMax = Math.max(0, 99 - mythosVal);
 
+    const setIfNotFocused = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = val;
+    };
     document.getElementById("f-hp-max").value = hpMax;
-    document.getElementById("f-hp-cur").value = inv.hpCurrent;
+    setIfNotFocused("f-hp-cur", inv.hpCurrent);
     document.getElementById("f-san-start").value = inv.attrs.POD;
     document.getElementById("f-san-max").value = sanMax;
-    document.getElementById("f-san-cur").value = inv.sanCurrent;
+    setIfNotFocused("f-san-cur", inv.sanCurrent);
     document.getElementById("f-mp-max").value = mpMax;
-    document.getElementById("f-mp-cur").value = inv.mpCurrent;
-    document.getElementById("f-luck").value = inv.luck;
-    document.getElementById("f-mov").value = inv.mov;
+    setIfNotFocused("f-mp-cur", inv.mpCurrent);
+    setIfNotFocused("f-luck", inv.luck);
+    setIfNotFocused("f-mov", inv.mov);
 
     const { db, build } = this.calcDamageBonusAndBuild(inv.attrs.FOR, inv.attrs.TAM);
     document.getElementById("c-db").textContent = db;
@@ -881,6 +973,7 @@ const App = {
       const isOcc = occ.skills.includes(name) || name === "Nível de Crédito";
       const meta = COC_DATA.baseSkills.find(b => b.name === name);
       const canCheck = !meta || !meta.noDev;
+      const enc = encodeURIComponent(name);
       return `
         <div class="skill-row ${isOcc ? "occ-skill" : ""}">
           <div class="skill-name-wrap">
@@ -888,20 +981,26 @@ const App = {
             <span title="${this.escapeAttr(name)} (${sk.base}%)">${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
           </div>
           <div class="skill-vals">
-            <input type="number" min="0" max="99" value="${sk.value}" onchange="App.updateSkillValue('${this.escapeAttr(name)}', App.parseNumInput(this.value, 0, 0, 99))">
-            <span class="skill-frac">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
+            <input type="text" inputmode="numeric" value="${sk.value}" oninput="App.onSheetSkillLive('${enc}', this)">
+            <span class="skill-frac" id="sfrac-${enc}">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
           </div>
         </div>
       `;
     }).join("");
   },
 
-  updateSkillValue(name, val) {
+  onSheetSkillLive(encodedName, inputEl) {
     const inv = this.getCurrentInvestigator();
-    if (!inv || !inv.skills[name]) return;
-    inv.skills[name].value = val;
+    if (!inv) return;
+    const name = decodeURIComponent(encodedName);
+    const sk = inv.skills[name];
+    if (!sk) return;
+    const parsed = this.readDigitsOnly(inputEl.value);
+    const val = parsed === null ? 0 : Math.min(99, parsed);
+    sk.value = val;
+    const fracEl = document.getElementById("sfrac-" + encodedName);
+    if (fracEl) fracEl.textContent = `${this.half(val)}/${this.fifth(val)}`;
     this.recalcDerived();
-    this.renderSkills();
     this.syncInvestigatorToJoinedCampaigns(inv);
     this.saveState();
   },
@@ -918,7 +1017,7 @@ const App = {
     if (!inv) return;
     const name = prompt("Nome da nova especialização (ex: Ciência (Arqueologia Subaquática), Língua (Latim)):");
     if (!name || !name.trim()) return;
-    const base = parseInt(prompt("Chance básica inicial (%):", "1"), 10) || 1;
+    const base = this.readDigitsOnly(prompt("Chance básica inicial (%):", "1")) ?? 1;
     inv.skills[name.trim()] = { value: base, base, checked: false };
     this.renderSkills();
     this.saveState();
@@ -969,7 +1068,6 @@ const App = {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
     inv.weapons[idx][key] = val;
-    this.renderWeapons();
     this.saveState();
   },
 
@@ -1279,14 +1377,14 @@ const App = {
       <form onsubmit="App.saveCustomMonster(event)" style="display:flex; flex-direction:column; gap:0.6rem;">
         <label>Nome da Ameaça <input type="text" id="cm-name" required></label>
         <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.4rem;">
-          <label>FOR <input type="number" id="cm-for" value="80"></label>
-          <label>CON <input type="number" id="cm-con" value="70"></label>
-          <label>TAM <input type="number" id="cm-tam" value="80"></label>
-          <label>DES <input type="number" id="cm-des" value="60"></label>
-          <label>INT <input type="number" id="cm-int" value="50"></label>
-          <label>POD <input type="number" id="cm-pod" value="60"></label>
-          <label>PV <input type="number" id="cm-hp" value="15"></label>
-          <label>PM <input type="number" id="cm-mp" value="12"></label>
+          <label>FOR <input type="text" inputmode="numeric" id="cm-for" value="80"></label>
+          <label>CON <input type="text" inputmode="numeric" id="cm-con" value="70"></label>
+          <label>TAM <input type="text" inputmode="numeric" id="cm-tam" value="80"></label>
+          <label>DES <input type="text" inputmode="numeric" id="cm-des" value="60"></label>
+          <label>INT <input type="text" inputmode="numeric" id="cm-int" value="50"></label>
+          <label>POD <input type="text" inputmode="numeric" id="cm-pod" value="60"></label>
+          <label>PV <input type="text" inputmode="numeric" id="cm-hp" value="15"></label>
+          <label>PM <input type="text" inputmode="numeric" id="cm-mp" value="12"></label>
           <label>MOV <input type="text" id="cm-mov" value="8"></label>
         </div>
         <label>Ataques <input type="text" id="cm-attacks" placeholder="Garras 50% (1D6+DX)"></label>
@@ -1300,20 +1398,20 @@ const App = {
 
   saveCustomMonster(e) {
     e.preventDefault();
-    const forVal = parseInt(document.getElementById("cm-for").value, 10) || 50;
-    const tamVal = parseInt(document.getElementById("cm-tam").value, 10) || 50;
+    const forVal = this.readDigitsOnly(document.getElementById("cm-for").value) ?? 50;
+    const tamVal = this.readDigitsOnly(document.getElementById("cm-tam").value) ?? 50;
     const { db, build } = this.calcDamageBonusAndBuild(forVal, tamVal);
     this.state.customMonsters.unshift({
       category: "Customizada",
       name: document.getElementById("cm-name").value,
       FOR: forVal,
-      CON: parseInt(document.getElementById("cm-con").value, 10) || 50,
+      CON: this.readDigitsOnly(document.getElementById("cm-con").value) ?? 50,
       TAM: tamVal,
-      DES: parseInt(document.getElementById("cm-des").value, 10) || 50,
-      INT: parseInt(document.getElementById("cm-int").value, 10) || 50,
-      POD: parseInt(document.getElementById("cm-pod").value, 10) || 50,
-      HP: parseInt(document.getElementById("cm-hp").value, 10) || 10,
-      MP: parseInt(document.getElementById("cm-mp").value, 10) || 10,
+      DES: this.readDigitsOnly(document.getElementById("cm-des").value) ?? 50,
+      INT: this.readDigitsOnly(document.getElementById("cm-int").value) ?? 50,
+      POD: this.readDigitsOnly(document.getElementById("cm-pod").value) ?? 50,
+      HP: this.readDigitsOnly(document.getElementById("cm-hp").value) ?? 10,
+      MP: this.readDigitsOnly(document.getElementById("cm-mp").value) ?? 10,
       DX: db,
       Corpo: build,
       MOV: document.getElementById("cm-mov").value || "8",
