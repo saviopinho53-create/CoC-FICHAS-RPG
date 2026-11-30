@@ -166,8 +166,8 @@
             <div class="derived-card">
               <h4>Pontos de Vida (PV)</h4>
               <div class="derived-controls">
-                <label>Atual <input type="number" id="f-hp-cur" oninput="App.updateSheetField('hpCurrent', parseInt(this.value)||0)"></label>
-                <label>Máx <input type="number" id="f-hp-max" readonly></label>
+                <label>Atual <input type="text" inputmode="numeric" id="f-hp-cur" oninput="App.handleSheetNumInput('hpCurrent', this, 0, 0, 999)"></label>
+                <label>Máx <input type="text" id="f-hp-max" readonly></label>
               </div>
               <div class="status-checks">
                 <label><input type="checkbox" id="f-major-wound" onchange="App.updateSheetField('majorWound', this.checked)"> Lesão Grave</label>
@@ -179,9 +179,9 @@
             <div class="derived-card">
               <h4>Sanidade (SAN)</h4>
               <div class="derived-controls">
-                <label>Atual <input type="number" id="f-san-cur" oninput="App.updateSheetField('sanCurrent', parseInt(this.value)||0)"></label>
-                <label>Inicial <input type="number" id="f-san-start" readonly></label>
-                <label>Máx (99-Mythos) <input type="number" id="f-san-max" readonly></label>
+                <label>Atual <input type="text" inputmode="numeric" id="f-san-cur" oninput="App.handleSheetNumInput('sanCurrent', this, 0, 0, 99)"></label>
+                <label>Inicial <input type="text" id="f-san-start" readonly></label>
+                <label>Máx (99-Mythos) <input type="text" id="f-san-max" readonly></label>
               </div>
               <div class="status-checks">
                 <label><input type="checkbox" id="f-temp-insane" onchange="App.updateSheetField('tempInsane', this.checked)"> Insanidade Temp.</label>
@@ -192,8 +192,8 @@
             <div class="derived-card">
               <h4>Pontos de Magia (PM)</h4>
               <div class="derived-controls">
-                <label>Atual <input type="number" id="f-mp-cur" oninput="App.updateSheetField('mpCurrent', parseInt(this.value)||0)"></label>
-                <label>Máx (POD÷5) <input type="number" id="f-mp-max" readonly></label>
+                <label>Atual <input type="text" inputmode="numeric" id="f-mp-cur" oninput="App.handleSheetNumInput('mpCurrent', this, 0, 0, 999)"></label>
+                <label>Máx (POD÷5) <input type="text" id="f-mp-max" readonly></label>
               </div>
               <small class="hint">Regenera 1 PM por hora de descanso.</small>
             </div>
@@ -201,8 +201,8 @@
             <div class="derived-card">
               <h4>Sorte &amp; Movimento</h4>
               <div class="derived-controls">
-                <label>Sorte <input type="number" id="f-luck" oninput="App.updateSheetField('luck', parseInt(this.value)||0)"></label>
-                <label>Taxa MOV <input type="number" id="f-mov" oninput="App.updateSheetField('mov', parseInt(this.value)||0)"></label>
+                <label>Sorte <input type="text" inputmode="numeric" id="f-luck" oninput="App.handleSheetNumInput('luck', this, 0, 0, 99)"></label>
+                <label>Taxa MOV <input type="text" inputmode="numeric" id="f-mov" oninput="App.handleSheetNumInput('mov', this, 1, 0, 50)"></label>
               </div>
               <small class="hint">Calculado via FOR, DES, TAM e Idade.</small>
             </div>
