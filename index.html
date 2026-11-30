@@ -29,8 +29,9 @@
       <button class="nav-btn" data-view="rules" onclick="App.navigate('rules')">Regras Base</button>
     </nav>
 
-    <div class="topbar-actions">
-      <span id="storage-badge" class="badge badge-local" title="Armazenamento local ativo (pronto para Firebase)">Local • JSON</span>
+    <div class="topbar-actions" style="display:flex; align-items:center; gap:0.5rem;">
+      <span id="storage-badge" class="badge badge-local">Modo Offline</span>
+      <button id="auth-btn" class="btn btn-sm btn-secondary" onclick="App.openAuthModal()">Entrar / Conta</button>
     </div>
   </header>
 
@@ -47,7 +48,7 @@
         <article class="hub-card" onclick="App.navigate('investigators')">
           <div class="hub-icon">🖋️</div>
           <h3>Biblioteca de Investigadores</h3>
-          <p>Crie, edite e gerencie fichas da Era Clássica (1920) e Era Moderna com cálculos automáticos de atributos, metades/quintos, perícias, combate e grimório pessoal.</p>
+          <p>Crie, edite e gerencie fichas da Era Clássica (1920) e Era Moderna sincronizadas na sua conta, com cálculos automáticos de atributos, perícias, combate e grimório.</p>
           <div class="hub-meta"><span id="home-inv-count">0 fichas salvas</span> &rarr;</div>
         </article>
 
@@ -68,7 +69,7 @@
         <article class="hub-card" onclick="App.navigate('campaigns')">
           <div class="hub-icon">🗂️</div>
           <h3>Administrar Campanhas</h3>
-          <p>Organize mesas, diários de investigação e elencos de investigadores. Arquitetura modular preparada para sincronização futura com Firebase Firestore.</p>
+          <p>Crie suas mesas, gere links de convite para os jogadores entrarem com suas contas e acompanhe as fichas e diários da investigação em tempo real.</p>
           <div class="hub-meta"><span id="home-camp-count">0 campanhas ativas</span> &rarr;</div>
         </article>
       </div>
@@ -79,7 +80,7 @@
       <div class="section-header">
         <div>
           <h2>Biblioteca de Investigadores</h2>
-          <p>Nenhuma ficha pré-carregada. Crie um novo dossiê do zero, gere aleatoriamente ou importe um arquivo <code>.json</code>.</p>
+          <p>Suas fichas são salvas localmente e sincronizadas com seu e-mail quando você estiver logado.</p>
         </div>
         <div class="btn-group">
           <button class="btn btn-primary" onclick="App.createInvestigator(false)">+ Nova Ficha em Branco</button>
@@ -339,11 +340,11 @@
       <div class="section-header">
         <div>
           <h2>Administrar Campanhas</h2>
-          <p>Nenhuma campanha pré-inserida. Crie suas mesas agora localmente e conecte ao Firebase quando desejar sincronizar em nuvem.</p>
+          <p>Crie campanhas como Guardião, gere links de convite para os jogadores e acompanhe os investigadores da mesa.</p>
         </div>
         <div class="btn-group">
           <button class="btn btn-primary" onclick="App.createCampaign()">+ Nova Campanha</button>
-          <button class="btn btn-outline" onclick="App.openFirebaseModal()">⚙️ Configurar Firebase (Em Breve)</button>
+          <button class="btn btn-outline" onclick="App.joinCampaignByPrompt()">Entrar por Código/Link</button>
         </div>
       </div>
 
@@ -375,5 +376,6 @@
 
   <script src="data.js"></script>
   <script src="app.js"></script>
+  <script type="module" src="firebase-service.js"></script>
 </body>
 </html>
