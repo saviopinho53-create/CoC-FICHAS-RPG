@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7ª EDIÇÃO • EDIÇÃO LIVRE)
+   LÓGICA DO APLICATIVO — DOSSIÊ ARCANO (CoC 7e + PULP + DOWN DARKER TRAILS)
    ========================================================================== */
 
 const App = {
@@ -10,7 +10,7 @@ const App = {
     campaigns: [],
     customMonsters: [],
     pendingJoinCampaignId: null,
-    wizard: null // rascunho em construção nas 5 etapas
+    wizard: null
   },
 
   STORAGE_KEYS: {
@@ -168,6 +168,17 @@ const App = {
   half(val) { return Math.floor((Number(val) || 0) / 2); },
   fifth(val) { return Math.floor((Number(val) || 0) / 5); },
 
+  getHpDivisor(charObj) {
+    if (!charObj) return 10;
+    if (charObj.doubleHp) return 5;
+    return charObj.mode === "pulp" ? 5 : 10;
+  },
+
+  calcMaxHP(charObj) {
+    const div = this.getHpDivisor(charObj);
+    return Math.floor(((Number(charObj.attrs.CON) || 0) + (Number(charObj.attrs.TAM) || 0)) / div);
+  },
+
   calcDamageBonusAndBuild(forVal, tamVal) {
     const sum = (Number(forVal) || 0) + (Number(tamVal) || 0);
     if (sum <= 64) return { db: "-2", build: -2 };
@@ -181,36 +192,58 @@ const App = {
     return { db: "+5D6", build: 6 };
   },
 
-  calcMOV(forVal, desVal, tamVal, age) {
+  calcMOV(forVal, desVal, tamVal, age, mode = "standard") {
     let mov = 8;
     if (desVal < tamVal && forVal < tamVal) mov = 7;
     else if (forVal > tamVal && desVal > tamVal) mov = 9;
-    const a = Number(age) || 25;
-    if (a >= 80) mov -= 5;
-    else if (a >= 70) mov -= 4;
-    else if (a >= 60) mov -= 3;
-    else if (a >= 50) mov -= 2;
-    else if (a >= 40) mov -= 1;
+    // Pulp Cthulhu não aplica penalidades de idade
+    if (mode !== "pulp") {
+      const a = Number(age) || 25;
+      if (a >= 80) mov -= 5;
+      else if (a >= 70) mov -= 4;
+      else if (a >= 60) mov -= 3;
+      else if (a >= 50) mov -= 2;
+      else if (a >= 40) mov -= 1;
+    }
     return Math.max(1, mov);
   },
 
   calcOccPointsMax(occId, attrs) {
     const occ = COC_DATA.occupations.find(o => o.id === occId) || COC_DATA.occupations[0];
-    const { EDU, APA, DES, FOR, POD } = attrs;
+    const { EDU, APA, DES, FOR, POD, CON, INT } = attrs;
     switch (occ.formula) {
       case "EDU*4": return EDU * 4;
       case "EDU*2 + APA*2": return EDU * 2 + APA * 2;
       case "EDU*2 + DES*2": return EDU * 2 + DES * 2;
+      case "EDU*2 + FOR*2": return EDU * 2 + FOR * 2;
+      case "EDU*2 + INT*2": return EDU * 2 + INT * 2;
       case "EDU*2 + max(APA,DES,FOR)*2": return EDU * 2 + Math.max(APA, DES, FOR) * 2;
       case "EDU*2 + max(POD,DES)*2": return EDU * 2 + Math.max(POD, DES) * 2;
       case "EDU*2 + max(DES,FOR)*2": return EDU * 2 + Math.max(DES, FOR) * 2;
       case "EDU*2 + max(APA,POD)*2": return EDU * 2 + Math.max(APA, POD) * 2;
+      case "EDU*2 + max(APA,CON)*2": return EDU * 2 + Math.max(APA, CON) * 2;
+      case "EDU*2 + max(CON,DES)*2": return EDU * 2 + Math.max(CON, DES) * 2;
+      case "EDU*2 + max(FOR,CON)*2": return EDU * 2 + Math.max(FOR, CON) * 2;
+      case "EDU*2 + max(APA,INT)*2": return EDU * 2 + Math.max(APA, INT) * 2;
+      case "EDU*2 + max(FOR,INT)*2": return EDU * 2 + Math.max(FOR, INT) * 2;
+      case "EDU*2 + max(APA,DES)*2": return EDU * 2 + Math.max(APA, DES) * 2;
+      case "EDU*2 + max(APA,DES,INT)*2": return EDU * 2 + Math.max(APA, DES, INT) * 2;
+      case "EDU*2 + max(FOR,DES,CON)*2": return EDU * 2 + Math.max(FOR, DES, CON) * 2;
       default: return EDU * 4;
     }
   },
 
   calcFinances(nc, era) {
     const val = Number(nc) || 0;
+    if (era === "1870") {
+      // Tabela Down Darker Trails (1870, pág. 15)
+      if (val <= 0) return { tier: "Pobretão", spending: "$0,25", cash: "$0,25", assets: "Nenhum" };
+      if (val <= 9) return { tier: "Pobre", spending: "$1", cash: `$${(val * 0.5).toFixed(2).replace(".", ",")}`, assets: `$${val * 5}` };
+      if (val <= 49) return { tier: "Médio", spending: "$5", cash: `$${val * 1}`, assets: `$${(val * 25).toLocaleString("pt-BR")}` };
+      if (val <= 89) return { tier: "Abastado", spending: "$25", cash: `$${val * 3}`, assets: `$${(val * 250).toLocaleString("pt-BR")}` };
+      if (val <= 98) return { tier: "Rico", spending: "$125", cash: `$${(val * 10).toLocaleString("pt-BR")}`, assets: `$${(val * 1000).toLocaleString("pt-BR")}` };
+      return { tier: "Ricaço", spending: "$2.500", cash: "$25.000", assets: "$2,5M+" };
+    }
     if (era === "modern") {
       if (val <= 0) return { tier: "Pobretão", spending: "$10", cash: "$10", assets: "Nenhum" };
       if (val <= 9) return { tier: "Pobre", spending: "$40", cash: `$${val * 20}`, assets: `$${val * 200}` };
@@ -218,32 +251,50 @@ const App = {
       if (val <= 89) return { tier: "Abastado", spending: "$1.000", cash: `$${(val * 100).toLocaleString("pt-BR")}`, assets: `$${(val * 10000).toLocaleString("pt-BR")}` };
       if (val <= 98) return { tier: "Rico", spending: "$5.000", cash: `$${(val * 400).toLocaleString("pt-BR")}`, assets: `$${(val * 40000).toLocaleString("pt-BR")}` };
       return { tier: "Ricaço", spending: "$100.000", cash: "$1 milhão", assets: "$100 milhões+" };
-    } else {
-      if (val <= 0) return { tier: "Pobretão", spending: "$0,50", cash: "$0,50", assets: "Nenhum" };
-      if (val <= 9) return { tier: "Pobre", spending: "$2", cash: `$${val * 1}`, assets: `$${val * 10}` };
-      if (val <= 49) return { tier: "Médio", spending: "$10", cash: `$${val * 2}`, assets: `$${(val * 50).toLocaleString("pt-BR")}` };
-      if (val <= 89) return { tier: "Abastado", spending: "$50", cash: `$${val * 5}`, assets: `$${(val * 500).toLocaleString("pt-BR")}` };
-      if (val <= 98) return { tier: "Rico", spending: "$250", cash: `$${(val * 20).toLocaleString("pt-BR")}`, assets: `$${(val * 2000).toLocaleString("pt-BR")}` };
-      return { tier: "Ricaço", spending: "$5.000", cash: "$50.000", assets: "$5M+" };
     }
+    // 1920 / 1930
+    if (val <= 0) return { tier: "Pobretão", spending: "$0,50", cash: "$0,50", assets: "Nenhum" };
+    if (val <= 9) return { tier: "Pobre", spending: "$2", cash: `$${val * 1}`, assets: `$${val * 10}` };
+    if (val <= 49) return { tier: "Médio", spending: "$10", cash: `$${val * 2}`, assets: `$${(val * 50).toLocaleString("pt-BR")}` };
+    if (val <= 89) return { tier: "Abastado", spending: "$50", cash: `$${val * 5}`, assets: `$${(val * 500).toLocaleString("pt-BR")}` };
+    if (val <= 98) return { tier: "Rico", spending: "$250", cash: `$${(val * 20).toLocaleString("pt-BR")}`, assets: `$${(val * 2000).toLocaleString("pt-BR")}` };
+    return { tier: "Ricaço", spending: "$5.000", cash: "$50.000", assets: "$5M+" };
+  },
+
+  getModeLabel(mode) {
+    if (mode === "pulp") return "PULP CTHULHU";
+    if (mode === "ddt") return "DOWN DARKER TRAILS (VELHO OESTE)";
+    return "CHAMADO DE CTHULHU 7E";
   },
 
   /* ==================== WIZARD DE CRIAÇÃO (5 ETAPAS) ==================== */
-  startWizard() {
-    const attrs = { FOR: 50, CON: 50, TAM: 65, DES: 50, APA: 50, INT: 65, POD: 50, EDU: 65 };
+  buildSkillsMapForMode(mode, attrs, usePulpTalents = false) {
     const skills = {};
     COC_DATA.baseSkills.forEach(s => {
+      // Filtrar perícias exclusivas de outros modos
+      if (s.ddt && mode !== "ddt") return;
+      if (s.pulpPsychic && mode !== "pulp" && !usePulpTalents) return;
+
       let baseVal = s.base;
+      if (mode === "ddt" && typeof s.ddtBase === "number") baseVal = s.ddtBase;
       if (baseVal === "HALF_DES") baseVal = this.half(attrs.DES);
       if (baseVal === "EDU") baseVal = attrs.EDU;
+
       skills[s.name] = {
         value: baseVal,
         base: baseVal,
         occSpent: 0,
+        arqSpent: 0,
         intSpent: 0,
         checked: false
       };
     });
+    return skills;
+  },
+
+  startWizard() {
+    const attrs = { FOR: 50, CON: 50, TAM: 65, DES: 50, APA: 50, INT: 65, POD: 50, EDU: 65 };
+    const skills = this.buildSkillsMapForMode("standard", attrs, false);
 
     this.state.wizard = {
       step: 1,
@@ -252,7 +303,14 @@ const App = {
         id: "inv_" + Date.now(),
         ownerUid: this.state.user ? this.state.user.uid : "local",
         ownerEmail: this.state.user ? this.state.user.email : "",
+        mode: "standard",
         era: "1920",
+        doubleHp: false,
+        usePulpOptions: false,
+        civilWarVet: false,
+        archetypeId: "adventurer",
+        coreAttr: "DES",
+        talents: [],
         name: "",
         player: this.state.user ? (this.state.user.displayName || this.state.user.email.split("@")[0]) : "",
         occupationId: "detetive",
@@ -279,6 +337,42 @@ const App = {
     };
 
     this.navigate("wizard");
+    this.renderWizard();
+  },
+
+  onWizardModeChange(newMode) {
+    const w = this.state.wizard.data;
+    w.mode = newMode;
+    if (newMode === "pulp") {
+      w.era = "1930";
+      w.doubleHp = true;
+      w.usePulpOptions = true;
+      w.civilWarVet = false;
+      w.occupationId = "detetive";
+      if (!w.residence || w.residence === "Pawheton, DT") w.residence = "Nova York, NY";
+    } else if (newMode === "ddt") {
+      w.era = "1870";
+      w.doubleHp = false;
+      w.usePulpOptions = false;
+      w.occupationId = "ddt_homem_lei";
+      w.residence = "Pawheton, DT";
+    } else {
+      w.era = "1920";
+      w.doubleHp = false;
+      w.usePulpOptions = false;
+      w.civilWarVet = false;
+      w.occupationId = "detetive";
+      w.residence = "Arkham, MA";
+    }
+    w.skills = this.buildSkillsMapForMode(w.mode, w.attrs, w.usePulpOptions);
+    this.renderWizard();
+  },
+
+  onWizardTogglePulpOptions(checked) {
+    const w = this.state.wizard.data;
+    w.usePulpOptions = checked;
+    if (checked) w.doubleHp = true;
+    w.skills = this.buildSkillsMapForMode(w.mode, w.attrs, w.usePulpOptions);
     this.renderWizard();
   },
 
@@ -315,6 +409,7 @@ const App = {
 
   wizardRollAllAttributes() {
     const w = this.state.wizard.data;
+    const isPulp = w.mode === "pulp";
     w.attrs = {
       FOR: this.rollDice(3, 6) * 5,
       CON: this.rollDice(3, 6) * 5,
@@ -325,17 +420,30 @@ const App = {
       POD: this.rollDice(3, 6) * 5,
       EDU: (this.rollDice(2, 6) + 6) * 5
     };
-    w.luck = w.age <= 19
-      ? Math.max(this.rollDice(3, 6) * 5, this.rollDice(3, 6) * 5)
-      : this.rollDice(3, 6) * 5;
+    if (isPulp && w.coreAttr && w.attrs[w.coreAttr] !== undefined) {
+      w.attrs[w.coreAttr] = (this.rollDice(1, 6) + 13) * 5;
+    }
+    if (isPulp) {
+      w.luck = (this.rollDice(2, 6) + 6) * 5;
+    } else {
+      w.luck = w.age <= 19
+        ? Math.max(this.rollDice(3, 6) * 5, this.rollDice(3, 6) * 5)
+        : this.rollDice(3, 6) * 5;
+    }
     this.syncWizardSkillBases();
     this.renderWizard();
   },
 
   wizardQuickFireAttributes() {
     const w = this.state.wizard.data;
-    w.attrs = { FOR: 50, CON: 60, TAM: 60, DES: 70, APA: 50, INT: 80, POD: 50, EDU: 40 };
-    w.luck = this.rollDice(3, 6) * 5;
+    if (w.mode === "pulp") {
+      w.attrs = { FOR: 60, CON: 70, TAM: 60, DES: 80, APA: 50, INT: 60, POD: 50, EDU: 40 };
+      if (w.coreAttr && w.attrs[w.coreAttr] !== undefined) w.attrs[w.coreAttr] = 90;
+      w.luck = (this.rollDice(2, 6) + 6) * 5;
+    } else {
+      w.attrs = { FOR: 50, CON: 60, TAM: 60, DES: 70, APA: 50, INT: 80, POD: 50, EDU: 40 };
+      w.luck = this.rollDice(3, 6) * 5;
+    }
     this.syncWizardSkillBases();
     this.renderWizard();
   },
@@ -345,11 +453,11 @@ const App = {
     if (w.skills["Esquivar"]) {
       const nb = this.half(w.attrs.DES);
       w.skills["Esquivar"].base = nb;
-      w.skills["Esquivar"].value = Math.min(99, nb + (w.skills["Esquivar"].occSpent || 0) + (w.skills["Esquivar"].intSpent || 0));
+      w.skills["Esquivar"].value = Math.min(99, nb + (w.skills["Esquivar"].occSpent || 0) + (w.skills["Esquivar"].arqSpent || 0) + (w.skills["Esquivar"].intSpent || 0));
     }
     if (w.skills["Língua (Nativa)"]) {
       w.skills["Língua (Nativa)"].base = w.attrs.EDU;
-      w.skills["Língua (Nativa)"].value = Math.min(99, w.attrs.EDU + (w.skills["Língua (Nativa)"].occSpent || 0) + (w.skills["Língua (Nativa)"].intSpent || 0));
+      w.skills["Língua (Nativa)"].value = Math.min(99, w.attrs.EDU + (w.skills["Língua (Nativa)"].occSpent || 0) + (w.skills["Língua (Nativa)"].arqSpent || 0) + (w.skills["Língua (Nativa)"].intSpent || 0));
     }
   },
 
@@ -397,13 +505,11 @@ const App = {
     const parsed = this.readDigitsOnly(inputEl.value);
     const pts = parsed === null ? 0 : Math.max(0, parsed);
 
-    if (pool === "occ") {
-      sk.occSpent = pts;
-    } else {
-      sk.intSpent = pts;
-    }
+    if (pool === "occ") sk.occSpent = pts;
+    else if (pool === "arq") sk.arqSpent = pts;
+    else sk.intSpent = pts;
 
-    const total = Math.min(99, (sk.base || 0) + (sk.occSpent || 0) + (sk.intSpent || 0));
+    const total = Math.min(99, (sk.base || 0) + (sk.occSpent || 0) + (sk.arqSpent || 0) + (sk.intSpent || 0));
     sk.value = total;
 
     const totalEl = document.getElementById("wtotal-" + encodedName);
@@ -411,6 +517,17 @@ const App = {
     if (totalEl) totalEl.textContent = `${total}%`;
     if (fracEl) fracEl.textContent = `${this.half(total)}/${this.fifth(total)}`;
     this.updateWizardPointsSummary();
+  },
+
+  toggleWizardTalent(talentId) {
+    const w = this.state.wizard.data;
+    w.talents = w.talents || [];
+    if (w.talents.includes(talentId)) {
+      w.talents = w.talents.filter(t => t !== talentId);
+    } else {
+      w.talents.push(talentId);
+    }
+    this.renderWizard();
   },
 
   updateWizardComputedPreview() {
@@ -422,12 +539,12 @@ const App = {
     });
     const box = document.getElementById("wiz-derived-preview");
     if (box) {
-      const hpMax = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+      const hpMax = this.calcMaxHP(w);
       const mpMax = this.fifth(w.attrs.POD);
-      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25);
+      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25, w.mode);
       const { db, build } = this.calcDamageBonusAndBuild(w.attrs.FOR, w.attrs.TAM);
       box.innerHTML = `
-        <strong>Modificador de Idade (${w.age || 0} anos):</strong> ${this.getAgeRuleSummary(w.age || 25)}
+        <strong>Modificador de Idade (${w.age || 0} anos):</strong> ${w.mode === "pulp" ? "Pulp Cthulhu não aplica penalidades ou bônus de idade." : this.getAgeRuleSummary(w.age || 25)}
         <div class="combat-stats-row" style="margin-top:0.75rem; margin-bottom:0;">
           <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
           <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
@@ -444,19 +561,29 @@ const App = {
     if (!this.state.wizard || this.state.wizard.step !== 3) return;
     const w = this.state.wizard.data;
     const occMax = this.calcOccPointsMax(w.occupationId, w.attrs);
-    const intMax = w.attrs.INT * 2;
+    const arqMax = w.mode === "pulp" ? 100 : 0;
+    const intMax = (w.attrs.INT * 2) + (w.mode === "ddt" && w.civilWarVet ? 70 : 0);
+
     let occUsed = 0;
+    let arqUsed = 0;
     let intUsed = 0;
     Object.keys(w.skills).forEach(name => {
       const sk = w.skills[name];
       occUsed += Number(sk.occSpent) || 0;
+      arqUsed += Number(sk.arqSpent) || 0;
       intUsed += Number(sk.intSpent) || 0;
     });
+
     const occUsedEl = document.getElementById("w-occ-used");
+    const arqUsedEl = document.getElementById("w-arq-used");
     const intUsedEl = document.getElementById("w-int-used");
     if (occUsedEl) {
       occUsedEl.textContent = occUsed;
       occUsedEl.style.color = occUsed > occMax ? "var(--accent-crimson)" : "";
+    }
+    if (arqUsedEl) {
+      arqUsedEl.textContent = arqUsed;
+      arqUsedEl.style.color = arqUsed > arqMax ? "var(--accent-crimson)" : "";
     }
     if (intUsedEl) {
       intUsedEl.textContent = intUsed;
@@ -482,8 +609,8 @@ const App = {
     const step = wiz.step;
 
     const stepTitles = [
-      "1. Atributos & Idade",
-      "2. Ocupação",
+      "1. Sistema & Atributos",
+      w.mode === "pulp" ? "2. Arquétipo, Talentos & Ocupação" : "2. Ocupação & Opções",
       "3. Perícias",
       "4. Antecedentes",
       "5. Finanças & Revisão"
@@ -499,8 +626,8 @@ const App = {
     document.getElementById("wiz-next-btn").textContent = step === 5 ? "Concluir & Abrir Ficha ✓" : "Próxima Etapa →";
 
     const titlesFull = [
-      "Etapa 1 de 5: Identidade, Idade & Atributos",
-      "Etapa 2 de 5: Determinar a Ocupação",
+      "Etapa 1 de 5: Sistema, Identidade & Atributos",
+      w.mode === "pulp" ? "Etapa 2 de 5: Arquétipo Pulp, Talentos & Ocupação" : "Etapa 2 de 5: Ocupação & Regras do Cenário",
       "Etapa 3 de 5: Distribuir Pontos de Perícia",
       "Etapa 4 de 5: Criar os Antecedentes & Conexão-Chave",
       "Etapa 5 de 5: Equipamento, Finanças & Revisão Final"
@@ -511,23 +638,38 @@ const App = {
 
     if (step === 1) {
       const labels = {
-        FOR: "Força (3D6×5)", CON: "Constituição (3D6×5)", TAM: "Tamanho (2D6+6×5)", DES: "Destreza (3D6×5)",
-        APA: "Aparência (3D6×5)", INT: "Inteligência (2D6+6×5)", POD: "Poder (3D6×5)", EDU: "Educação (2D6+6×5)"
+        FOR: w.mode === "pulp" && w.coreAttr === "FOR" ? "Força [Principal 1D6+13×5]" : "Força (3D6×5)",
+        CON: w.mode === "pulp" && w.coreAttr === "CON" ? "Constituição [Principal 1D6+13×5]" : "Constituição (3D6×5)",
+        TAM: w.mode === "pulp" && w.coreAttr === "TAM" ? "Tamanho [Principal 1D6+13×5]" : "Tamanho (2D6+6×5)",
+        DES: w.mode === "pulp" && w.coreAttr === "DES" ? "Destreza [Principal 1D6+13×5]" : "Destreza (3D6×5)",
+        APA: w.mode === "pulp" && w.coreAttr === "APA" ? "Aparência [Principal 1D6+13×5]" : "Aparência (3D6×5)",
+        INT: w.mode === "pulp" && w.coreAttr === "INT" ? "Inteligência [Principal 1D6+13×5]" : "Inteligência (2D6+6×5)",
+        POD: w.mode === "pulp" && w.coreAttr === "POD" ? "Poder [Principal 1D6+13×5]" : "Poder (3D6×5)",
+        EDU: w.mode === "pulp" && w.coreAttr === "EDU" ? "Educação [Principal 1D6+13×5]" : "Educação (2D6+6×5)"
       };
-      const hpMax = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+      const hpMax = this.calcMaxHP(w);
       const mpMax = this.fifth(w.attrs.POD);
-      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25);
+      const mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age || 25, w.mode);
       const { db, build } = this.calcDamageBonusAndBuild(w.attrs.FOR, w.attrs.TAM);
 
       body.innerHTML = `
         <div class="identity-grid" style="margin-bottom:1.25rem;">
-          <label>Ambientação
-            <select onchange="App.state.wizard.data.era=this.value">
+          <label>Livro / Modo de Criação
+            <select onchange="App.onWizardModeChange(this.value)">
+              <option value="standard" ${w.mode==="standard"?"selected":""}>Chamado de Cthulhu 7e (Padrão)</option>
+              <option value="pulp" ${w.mode==="pulp"?"selected":""}>Pulp Cthulhu (Heróis Pulp)</option>
+              <option value="ddt" ${w.mode==="ddt"?"selected":""}>Down Darker Trails (Velho Oeste)</option>
+            </select>
+          </label>
+          <label>Ambientação / Era
+            <select onchange="App.state.wizard.data.era=this.value; App.renderWizard()">
+              <option value="1870" ${w.era==="1870"?"selected":""}>Velho Oeste (1870s)</option>
               <option value="1920" ${w.era==="1920"?"selected":""}>Era Clássica (Anos 1920)</option>
+              <option value="1930" ${w.era==="1930"?"selected":""}>Era Pulp (Anos 1930)</option>
               <option value="modern" ${w.era==="modern"?"selected":""}>Era Moderna</option>
             </select>
           </label>
-          <label>Nome do Investigador <input type="text" value="${this.escapeAttr(w.name)}" placeholder="Ex: Arthur Pendelton" oninput="App.state.wizard.data.name=this.value"></label>
+          <label>Nome do Personagem <input type="text" value="${this.escapeAttr(w.name)}" placeholder="Ex: Arthur Pendelton" oninput="App.state.wizard.data.name=this.value"></label>
           <label>Jogador <input type="text" value="${this.escapeAttr(w.player)}" oninput="App.state.wizard.data.player=this.value"></label>
           <label>Idade (15–90) <input type="text" inputmode="numeric" value="${w.age}" oninput="App.onWizardAgeLive(this)"></label>
           <label>Gênero <input type="text" value="${this.escapeAttr(w.gender)}" oninput="App.state.wizard.data.gender=this.value"></label>
@@ -535,20 +677,27 @@ const App = {
           <label>Local de Nascimento <input type="text" value="${this.escapeAttr(w.birthplace)}" oninput="App.state.wizard.data.birthplace=this.value"></label>
         </div>
 
+        <div class="skills-filter-bar" style="margin-bottom:1rem;">
+          <label><input type="checkbox" ${w.doubleHp ? "checked" : ""} onchange="App.state.wizard.data.doubleHp=this.checked; App.updateWizardComputedPreview()"> PV Dobrados ((CON+TAM)÷5 — Pulp / Opcional Velho Oeste)</label>
+          ${w.mode === "ddt" ? `<label><input type="checkbox" ${w.usePulpOptions ? "checked" : ""} onchange="App.onWizardTogglePulpOptions(this.checked)"> Combinar com Pulp Cthulhu (Talentos)</label>` : ""}
+          ${w.mode === "ddt" ? `<label><input type="checkbox" ${w.civilWarVet ? "checked" : ""} onchange="App.state.wizard.data.civilWarVet=this.checked"> Veterano da Guerra Civil (+70 pts perícia, -1D10+5 SAN)</label>` : ""}
+        </div>
+
         <div class="section-subbar">
           <h3 class="block-title">Atributos Principais</h3>
           <div class="btn-group">
-            <button class="btn btn-sm btn-secondary" onclick="App.wizardRollAllAttributes()">🎲 Rolar Todos (Padrão)</button>
-            <button class="btn btn-sm btn-outline" onclick="App.wizardQuickFireAttributes()">⚡ Tiro Rápido (40..80)</button>
-            <button class="btn btn-sm btn-outline" onclick="App.wizardRollEduCheck()">🎓 Melhoria de EDU (${wiz.eduChecksDone} feita)</button>
+            <button class="btn btn-sm btn-secondary" onclick="App.wizardRollAllAttributes()">🎲 Rolar Todos (${w.mode === "pulp" ? "Pulp" : "Padrão"})</button>
+            <button class="btn btn-sm btn-outline" onclick="App.wizardQuickFireAttributes()">⚡ Tiro Rápido</button>
+            ${w.mode !== "pulp" ? `<button class="btn btn-sm btn-outline" onclick="App.wizardRollEduCheck()">🎓 Melhoria de EDU (${wiz.eduChecksDone} feita)</button>` : ""}
           </div>
         </div>
 
         <div class="attr-grid">
           ${Object.keys(labels).map(k => {
             const v = w.attrs[k];
+            const isCore = w.mode === "pulp" && w.coreAttr === k;
             return `
-              <div class="attr-box">
+              <div class="attr-box" style="${isCore ? "border:2px solid var(--accent-gold);" : ""}">
                 <label>${k}<br><small style="font-family:'Crimson Pro'; font-weight:400;">${labels[k]}</small></label>
                 <input type="text" inputmode="numeric" value="${v}" oninput="App.onWizardAttrLive('${k}', this)">
                 <div class="attr-fractions" id="wattr-frac-${k}"><span>½: <strong>${this.half(v)}</strong></span><span>⅕: <strong>${this.fifth(v)}</strong></span></div>
@@ -558,7 +707,7 @@ const App = {
         </div>
 
         <div class="finance-box" id="wiz-derived-preview">
-          <strong>Modificador de Idade (${w.age} anos):</strong> ${this.getAgeRuleSummary(w.age)}
+          <strong>Modificador de Idade (${w.age} anos):</strong> ${w.mode === "pulp" ? "Pulp Cthulhu não aplica penalidades ou bônus de idade." : this.getAgeRuleSummary(w.age)}
           <div class="combat-stats-row" style="margin-top:0.75rem; margin-bottom:0;">
             <div class="stat-pill">PV Máx: <strong>${hpMax}</strong></div>
             <div class="stat-pill">Sanidade Inicial: <strong>${w.attrs.POD}</strong></div>
@@ -572,16 +721,82 @@ const App = {
     }
 
     if (step === 2) {
-      const selectedOcc = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+      const occList = COC_DATA.occupations.filter(o => {
+        if (w.mode === "ddt") return o.setting === "ddt";
+        if (w.mode === "pulp") return o.setting === "pulp" || o.setting === "standard";
+        return o.setting === "standard";
+      });
+      if (!occList.some(o => o.id === w.occupationId) && occList.length) {
+        w.occupationId = occList[0].id;
+      }
+      const selectedOcc = occList.find(o => o.id === w.occupationId) || occList[0];
       const occPts = this.calcOccPointsMax(w.occupationId, w.attrs);
 
+      let pulpSectionHtml = "";
+      if (w.mode === "pulp") {
+        const arq = COC_DATA.pulpArchetypes.find(a => a.id === w.archetypeId) || COC_DATA.pulpArchetypes[0];
+        if (!arq.coreAttrs.includes(w.coreAttr)) w.coreAttr = arq.coreAttrs[0];
+
+        pulpSectionHtml = `
+          <div class="finance-box" style="margin-bottom:1.25rem; border-left:4px solid var(--accent-gold);">
+            <h4>Arquétipo Pulp (100 Pontos Bônus + Atributo Principal)</h4>
+            <div class="two-col" style="margin-top:0.6rem;">
+              <div>
+                <label style="font-weight:700;">Arquétipo:
+                  <select style="width:100%;" onchange="App.state.wizard.data.archetypeId=this.value; App.renderWizard()">
+                    ${COC_DATA.pulpArchetypes.map(a => `<option value="${a.id}" ${a.id===w.archetypeId?"selected":""}>${a.name}</option>`).join("")}
+                  </select>
+                </label>
+                <label style="font-weight:700; display:block; margin-top:0.5rem;">Atributo Principal (1D6+13 × 5):
+                  <select style="width:100%;" onchange="App.state.wizard.data.coreAttr=this.value; App.renderWizard()">
+                    ${arq.coreAttrs.map(ca => `<option value="${ca}" ${ca===w.coreAttr?"selected":""}>${ca}</option>`).join("")}
+                  </select>
+                </label>
+              </div>
+              <div>
+                <p style="font-size:0.9rem;"><strong>Perícias do Arquétipo (+100 pts):</strong> ${arq.skills.join(", ")}</p>
+                ${arq.recommendedTalents.length ? `<p style="font-size:0.88rem; margin-top:0.3rem; color:var(--accent-crimson);"><strong>Talento Recomendado/Obrigatório:</strong> ${arq.recommendedTalents.join(", ")}</p>` : ""}
+                <p class="hint" style="margin-top:0.3rem;">Traços sugeridos: ${arq.traits}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      let talentsSectionHtml = "";
+      if (w.mode === "pulp" || w.usePulpOptions) {
+        const selectedTalents = w.talents || [];
+        talentsSectionHtml = `
+          <div style="margin-top:1.25rem;">
+            <h4>Talentos Pulp &amp; Velho Oeste (Selecionados: ${selectedTalents.length} — padrão: 2)</h4>
+            <p class="hint" style="margin-bottom:0.6rem;">Marque os talentos do herói (Low Pulp: 0–1; Mid Pulp: 2; High Pulp: 3–4).</p>
+            <div class="skills-grid">
+              ${COC_DATA.pulpTalents.map(t => {
+                const checked = selectedTalents.includes(t.id);
+                return `
+                  <label class="skill-row ${checked ? "occ-skill" : ""}" style="cursor:pointer; align-items:flex-start;">
+                    <div class="skill-name-wrap" style="white-space:normal;">
+                      <input type="checkbox" ${checked ? "checked" : ""} onchange="App.toggleWizardTalent('${t.id}')">
+                      <div>
+                        <strong>${this.escapeHtml(t.name)}</strong> <small class="hint">[${t.category}]</small>
+                        <div style="font-size:0.82rem; color:var(--ink-muted);">${this.escapeHtml(t.desc)}</div>
+                      </div>
+                    </div>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }
+
       body.innerHTML = `
-        <p class="hint" style="margin-bottom:0.85rem;">A ocupação define como o investigador ganha a vida, sua faixa de Nível de Crédito e quais perícias recebem pontos ocupacionais.</p>
+        ${pulpSectionHtml}
         <div class="two-col">
           <div>
             <label style="font-weight:700;">Selecione a Ocupação:
               <select style="width:100%; font-size:1.05rem; padding:0.5rem;" onchange="App.state.wizard.data.occupationId=this.value; App.renderWizard()">
-                ${COC_DATA.occupations.map(o => `<option value="${o.id}" ${o.id===w.occupationId?"selected":""}>${o.name}</option>`).join("")}
+                ${occList.map(o => `<option value="${o.id}" ${o.id===w.occupationId?"selected":""}>${o.name}</option>`).join("")}
               </select>
             </label>
           </div>
@@ -592,21 +807,28 @@ const App = {
             <p style="margin:0.4rem 0;"><strong>Perícias Ocupacionais:</strong> ${selectedOcc.skills.join(", ")}</p>
           </div>
         </div>
+        ${talentsSectionHtml}
       `;
     }
 
     if (step === 3) {
       const occ = COC_DATA.occupations.find(o => o.id === w.occupationId) || COC_DATA.occupations[0];
+      const arq = w.mode === "pulp" ? (COC_DATA.pulpArchetypes.find(a => a.id === w.archetypeId) || COC_DATA.pulpArchetypes[0]) : null;
       const occMax = this.calcOccPointsMax(w.occupationId, w.attrs);
-      const intMax = w.attrs.INT * 2;
+      const arqMax = w.mode === "pulp" ? 100 : 0;
+      const intMax = (w.attrs.INT * 2) + (w.mode === "ddt" && w.civilWarVet ? 70 : 0);
+
       let occUsed = 0;
+      let arqUsed = 0;
       let intUsed = 0;
       Object.keys(w.skills).forEach(name => {
         const sk = w.skills[name];
         sk.occSpent = Number(sk.occSpent) || 0;
+        sk.arqSpent = Number(sk.arqSpent) || 0;
         sk.intSpent = Number(sk.intSpent) || 0;
-        sk.value = Math.min(99, (sk.base || 0) + sk.occSpent + sk.intSpent);
+        sk.value = Math.min(99, (sk.base || 0) + sk.occSpent + sk.arqSpent + sk.intSpent);
         occUsed += sk.occSpent;
+        arqUsed += sk.arqSpent;
         intUsed += sk.intSpent;
       });
 
@@ -614,28 +836,36 @@ const App = {
       body.innerHTML = `
         <div class="skills-summary-bar">
           <div>
-            <strong>${occ.name}</strong><br>
-            <small class="hint">Perícias destacadas em verde são ocupacionais. Separe livremente pontos <strong>Ocup.</strong> e <strong>Int.</strong> em cada perícia (Nível de Crédito: ${occ.credit[0]}–${occ.credit[1]}%).</small>
+            <strong>${occ.name}${arq ? ` • ${arq.name}` : ""}</strong><br>
+            <small class="hint">
+              Verde = Ocupacional${arq ? " | Dourado = Arquétipo Pulp" : ""}.
+              Caixas: <strong>Oc</strong> (Ocup.)${arq ? " / <strong>Ar</strong> (Arq.)" : ""} / <strong>In</strong> (Interesse).
+              Nível de Crédito: ${occ.credit[0]}–${occ.credit[1]}%.
+            </small>
           </div>
           <div class="points-counters">
             <span class="pill">Ocupacionais: <strong id="w-occ-used" style="${occUsed > occMax ? 'color:var(--accent-crimson);' : ''}">${occUsed}</strong> / <strong>${occMax}</strong></span>
-            <span class="pill">Interesses (INT×2): <strong id="w-int-used" style="${intUsed > intMax ? 'color:var(--accent-crimson);' : ''}">${intUsed}</strong> / <strong>${intMax}</strong></span>
+            ${arq ? `<span class="pill">Arquétipo: <strong id="w-arq-used" style="${arqUsed > arqMax ? 'color:var(--accent-crimson);' : ''}">${arqUsed}</strong> / <strong>${arqMax}</strong></span>` : ""}
+            <span class="pill">Interesses${w.mode === "ddt" && w.civilWarVet ? " (+70 Guerra)" : ""}: <strong id="w-int-used" style="${intUsed > intMax ? 'color:var(--accent-crimson);' : ''}">${intUsed}</strong> / <strong>${intMax}</strong></span>
           </div>
         </div>
         <div class="skills-grid">
           ${names.map(name => {
             const sk = w.skills[name];
             const isOcc = occ.skills.includes(name) || name === "Nível de Crédito";
+            const isArq = arq && arq.skills.includes(name);
             const enc = encodeURIComponent(name);
+            const borderStyle = isOcc ? "" : (isArq ? "border-left: 4px solid var(--accent-gold);" : "");
             return `
-              <div class="skill-row ${isOcc ? "occ-skill" : ""}">
+              <div class="skill-row ${isOcc ? "occ-skill" : ""}" style="${borderStyle}">
                 <div class="skill-name-wrap">
                   <span title="${this.escapeAttr(name)} (Base ${sk.base}%)">${this.escapeHtml(name)} <small class="hint">(${sk.base}%)</small></span>
                 </div>
-                <div class="skill-vals" style="display:flex; align-items:center; gap:0.25rem; flex-shrink:0;">
-                  <input type="text" inputmode="numeric" title="Pontos Ocupacionais" placeholder="Oc" value="${sk.occSpent}" style="width:40px; max-width:40px; padding:0.16rem 0.15rem; text-align:center; font-weight:700; margin-top:0;" oninput="App.onWizardSkillPoolLive('${enc}', 'occ', this)">
-                  <input type="text" inputmode="numeric" title="Pontos de Interesse" placeholder="In" value="${sk.intSpent}" style="width:40px; max-width:40px; padding:0.16rem 0.15rem; text-align:center; font-weight:700; margin-top:0; border-color:var(--accent-gold);" oninput="App.onWizardSkillPoolLive('${enc}', 'int', this)">
-                  <strong id="wtotal-${enc}" style="min-width:34px; text-align:right; font-size:0.86rem;">${sk.value}%</strong>
+                <div class="skill-vals" style="display:flex; align-items:center; gap:0.2rem; flex-shrink:0;">
+                  <input type="text" inputmode="numeric" title="Pontos Ocupacionais" value="${sk.occSpent}" style="width:36px; max-width:36px; padding:0.15rem 0.1rem; text-align:center; font-weight:700; margin-top:0;" oninput="App.onWizardSkillPoolLive('${enc}', 'occ', this)">
+                  ${arq ? `<input type="text" inputmode="numeric" title="Pontos de Arquétipo Pulp" value="${sk.arqSpent}" style="width:36px; max-width:36px; padding:0.15rem 0.1rem; text-align:center; font-weight:700; margin-top:0; border-color:var(--accent-arkham);" oninput="App.onWizardSkillPoolLive('${enc}', 'arq', this)">` : ""}
+                  <input type="text" inputmode="numeric" title="Pontos de Interesse" value="${sk.intSpent}" style="width:36px; max-width:36px; padding:0.15rem 0.1rem; text-align:center; font-weight:700; margin-top:0; border-color:var(--accent-gold);" oninput="App.onWizardSkillPoolLive('${enc}', 'int', this)">
+                  <strong id="wtotal-${enc}" style="min-width:32px; text-align:right; font-size:0.84rem;">${sk.value}%</strong>
                   <span class="skill-frac" id="wfrac-${enc}">${this.half(sk.value)}/${this.fifth(sk.value)}</span>
                 </div>
               </div>
@@ -677,10 +907,15 @@ const App = {
       const nc = w.skills["Nível de Crédito"] ? w.skills["Nível de Crédito"].value : 0;
       const fin = this.calcFinances(nc, w.era);
       const occ = COC_DATA.occupations.find(o => o.id === w.occupationId);
+      const arq = w.mode === "pulp" ? COC_DATA.pulpArchetypes.find(a => a.id === w.archetypeId) : null;
+      const talentNames = (w.talents || []).map(tid => {
+        const found = COC_DATA.pulpTalents.find(t => t.id === tid);
+        return found ? found.name : tid;
+      });
 
       body.innerHTML = `
         <div class="finance-box">
-          <h4>Resumo Financeiro (Nível de Crédito: ${nc}%)</h4>
+          <h4>Resumo Financeiro (Nível de Crédito: ${nc}% • Era ${w.era})</h4>
           <div class="finance-grid">
             <div class="fin-item"><span>Padrão de Vida</span><strong>${fin.tier}</strong></div>
             <div class="fin-item"><span>Nível de Gastos</span><strong>${fin.spending}</strong></div>
@@ -696,10 +931,12 @@ const App = {
           </div>
           <div class="derived-card">
             <h4>Conferência Final do Dossiê</h4>
-            <p style="margin-top:0.5rem;"><strong>Nome:</strong> ${this.escapeHtml(w.name || "Sem Nome")}</p>
+            <p style="margin-top:0.5rem;"><strong>Modo:</strong> ${this.getModeLabel(w.mode)}</p>
+            <p><strong>Nome:</strong> ${this.escapeHtml(w.name || "Sem Nome")}</p>
+            ${arq ? `<p><strong>Arquétipo Pulp:</strong> ${arq.name} (Principal: ${w.coreAttr})</p>` : ""}
             <p><strong>Ocupação:</strong> ${occ ? occ.name : "—"} (${w.age || 25} anos)</p>
-            <p><strong>PV:</strong> ${Math.floor((w.attrs.CON + w.attrs.TAM) / 10)} &bull; <strong>SAN:</strong> ${w.attrs.POD} &bull; <strong>PM:</strong> ${this.fifth(w.attrs.POD)} &bull; <strong>Sorte:</strong> ${w.luck}</p>
-            <p class="hint" style="margin-top:0.75rem;">Ao clicar em <strong>Concluir &amp; Abrir Ficha</strong>, o dossiê será salvo e você terá acesso ao painel completo de jogo, combate, grimório e fase de desenvolvimento.</p>
+            ${talentNames.length ? `<p><strong>Talentos:</strong> ${this.escapeHtml(talentNames.join(", "))}</p>` : ""}
+            <p><strong>PV:</strong> ${this.calcMaxHP(w)} &bull; <strong>SAN:</strong> ${w.attrs.POD} &bull; <strong>PM:</strong> ${this.fifth(w.attrs.POD)} &bull; <strong>Sorte:</strong> ${w.luck}</p>
           </div>
         </div>
       `;
@@ -711,17 +948,23 @@ const App = {
     if (!w.name.trim()) w.name = "Investigador Sem Nome";
     if (!w.age || w.age < 15) w.age = 25;
 
+    // Se pegou talento Saber dos Mythos (Pulp), começa com 10% em Mythos de Cthulhu
+    if ((w.talents || []).includes("mythos_knowledge") && w.skills["Mythos de Cthulhu"]) {
+      w.skills["Mythos de Cthulhu"].base = Math.max(w.skills["Mythos de Cthulhu"].base, 10);
+    }
+
     Object.keys(w.skills).forEach(name => {
       const sk = w.skills[name];
-      sk.value = Math.min(99, (sk.base || 0) + (Number(sk.occSpent) || 0) + (Number(sk.intSpent) || 0));
+      sk.value = Math.min(99, (sk.base || 0) + (Number(sk.occSpent) || 0) + (Number(sk.arqSpent) || 0) + (Number(sk.intSpent) || 0));
       delete sk.occSpent;
+      delete sk.arqSpent;
       delete sk.intSpent;
     });
 
-    w.hpCurrent = Math.floor((w.attrs.CON + w.attrs.TAM) / 10);
+    w.hpCurrent = this.calcMaxHP(w);
     w.sanCurrent = w.attrs.POD;
     w.mpCurrent = this.fifth(w.attrs.POD);
-    w.mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age);
+    w.mov = this.calcMOV(w.attrs.FOR, w.attrs.DES, w.attrs.TAM, w.age, w.mode);
     w.majorWound = false;
     w.unconscious = false;
     w.dying = false;
@@ -752,11 +995,13 @@ const App = {
 
     container.innerHTML = this.state.investigators.map(inv => {
       const occ = COC_DATA.occupations.find(o => o.id === inv.occupationId);
-      const hpMax = Math.floor((inv.attrs.CON + inv.attrs.TAM) / 10);
+      const arq = inv.mode === "pulp" ? COC_DATA.pulpArchetypes.find(a => a.id === inv.archetypeId) : null;
+      const hpMax = this.calcMaxHP(inv);
+      const modeTag = inv.mode === "pulp" ? "Pulp" : (inv.mode === "ddt" ? "Velho Oeste" : (inv.era === "modern" ? "Era Moderna" : "Anos 1920"));
       return `
         <article class="dossier-card">
           <div>
-            <small class="monster-cat">${inv.era === "modern" ? "Era Moderna" : "Anos 1920"} • ${occ ? occ.name : "Sem Ocupação"}</small>
+            <small class="monster-cat">${modeTag}${arq ? ` • ${arq.name.split(" (")[0]}` : ""} • ${occ ? occ.name : "Sem Ocupação"}</small>
             <h3>${this.escapeHtml(inv.name || "Sem Nome")}</h3>
             <p class="hint">Jogador: ${this.escapeHtml(inv.player || "—")} | Idade: ${inv.age}</p>
             <p style="margin-top:0.5rem; font-size:0.9rem;">
@@ -805,9 +1050,11 @@ const App = {
 
   refreshSheetHeader(inv) {
     const occ = COC_DATA.occupations.find(o => o.id === inv.occupationId);
-    document.getElementById("sheet-era-stamp").textContent = `CHAMADO DE CTHULHU 7E • ${inv.era === "modern" ? "ERA MODERNA" : "ANOS 1920"}`;
+    const arq = inv.mode === "pulp" ? COC_DATA.pulpArchetypes.find(a => a.id === inv.archetypeId) : null;
+    const eraLabel = inv.era === "1870" ? "VELHO OESTE (1870s)" : (inv.era === "1930" ? "ANOS 1930" : (inv.era === "modern" ? "ERA MODERNA" : "ANOS 1920"));
+    document.getElementById("sheet-era-stamp").textContent = `${this.getModeLabel(inv.mode)} • ${eraLabel}`;
     document.getElementById("sheet-title-name").textContent = inv.name || "Investigador Sem Nome";
-    document.getElementById("sheet-subtitle-meta").textContent = `${occ ? occ.name : "Sem Ocupação"} • ${inv.age} anos • Jogador: ${inv.player || "—"} • Residência: ${inv.residence || "—"}`;
+    document.getElementById("sheet-subtitle-meta").textContent = `${arq ? arq.name + " • " : ""}${occ ? occ.name : "Sem Ocupação"} • ${inv.age} anos • Jogador: ${inv.player || "—"} • Residência: ${inv.residence || "—"}`;
   },
 
   openIdentityEditorModal() {
@@ -815,9 +1062,18 @@ const App = {
     if (!inv) return;
     const html = `
       <form onsubmit="App.saveIdentityEditor(event)" class="identity-grid">
+        <label>Modo
+          <select id="ed-mode">
+            <option value="standard" ${(inv.mode||"standard")==="standard"?"selected":""}>Padrão (7ª Edição)</option>
+            <option value="pulp" ${inv.mode==="pulp"?"selected":""}>Pulp Cthulhu</option>
+            <option value="ddt" ${inv.mode==="ddt"?"selected":""}>Down Darker Trails (Velho Oeste)</option>
+          </select>
+        </label>
         <label>Ambientação
           <select id="ed-era">
+            <option value="1870" ${inv.era==="1870"?"selected":""}>Velho Oeste (1870s)</option>
             <option value="1920" ${inv.era==="1920"?"selected":""}>Anos 1920</option>
+            <option value="1930" ${inv.era==="1930"?"selected":""}>Anos 1930 (Pulp)</option>
             <option value="modern" ${inv.era==="modern"?"selected":""}>Era Moderna</option>
           </select>
         </label>
@@ -832,18 +1088,20 @@ const App = {
         <label>Gênero <input type="text" id="ed-gender" value="${this.escapeAttr(inv.gender)}"></label>
         <label>Residência <input type="text" id="ed-res" value="${this.escapeAttr(inv.residence)}"></label>
         <label>Local de Nasc. <input type="text" id="ed-birth" value="${this.escapeAttr(inv.birthplace)}"></label>
+        <label style="grid-column:1/-1;"><input type="checkbox" id="ed-double-hp" ${inv.doubleHp || inv.mode==="pulp" ? "checked" : ""}> Usar PV Dobrados ((CON+TAM)÷5)</label>
         <div style="grid-column:1/-1; margin-top:0.5rem;">
           <button type="submit" class="btn btn-primary">Salvar Identidade</button>
         </div>
       </form>
     `;
-    this.openModal("Editar Identidade do Investigador", html);
+    this.openModal("Editar Identidade do Personagem", html);
   },
 
   saveIdentityEditor(e) {
     e.preventDefault();
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
+    inv.mode = document.getElementById("ed-mode").value;
     inv.era = document.getElementById("ed-era").value;
     inv.name = document.getElementById("ed-name").value;
     inv.player = document.getElementById("ed-player").value;
@@ -852,7 +1110,8 @@ const App = {
     inv.gender = document.getElementById("ed-gender").value;
     inv.residence = document.getElementById("ed-res").value;
     inv.birthplace = document.getElementById("ed-birth").value;
-    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
+    inv.doubleHp = document.getElementById("ed-double-hp").checked;
+    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age, inv.mode);
 
     this.refreshSheetHeader(inv);
     this.recalcDerived();
@@ -891,7 +1150,7 @@ const App = {
     });
     if (inv.skills["Esquivar"]) inv.skills["Esquivar"].base = this.half(inv.attrs.DES);
     if (inv.skills["Língua (Nativa)"]) inv.skills["Língua (Nativa)"].base = inv.attrs.EDU;
-    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age);
+    inv.mov = this.calcMOV(inv.attrs.FOR, inv.attrs.DES, inv.attrs.TAM, inv.age, inv.mode);
 
     this.renderAttributes();
     this.recalcDerived();
@@ -935,10 +1194,11 @@ const App = {
       FOR: "Força", CON: "Constituição", TAM: "Tamanho", DES: "Destreza",
       APA: "Aparência", INT: "Inteligência", POD: "Poder", EDU: "Educação"
     };
-    document.getElementById("attributes-grid").innerHTML = Object.keys(labels).map(key => {
+    const coreHtml = Object.keys(labels).map(key => {
       const val = inv.attrs[key];
+      const isCore = inv.mode === "pulp" && inv.coreAttr === key;
       return `
-        <div class="attr-box">
+        <div class="attr-box" style="${isCore ? "border:2px solid var(--accent-gold);" : ""}">
           <label>${key} <small>(${labels[key]})</small></label>
           <div class="attr-big-val">${val}</div>
           <div class="attr-fractions">
@@ -948,12 +1208,79 @@ const App = {
         </div>
       `;
     }).join("");
+
+    // Se possuir talentos Pulp/Velho Oeste, exibe logo abaixo dos atributos
+    const talents = (inv.talents || []).map(tid => COC_DATA.pulpTalents.find(t => t.id === tid)).filter(Boolean);
+    const talentsBlock = talents.length ? `
+      <div class="finance-box" style="margin-bottom:1.15rem; border-left:4px solid var(--accent-gold);">
+        <div class="section-subbar" style="margin-bottom:0.4rem;">
+          <h4>Talentos Pulp / Velho Oeste</h4>
+          <button class="btn btn-sm btn-outline no-print" onclick="App.openTalentsEditorModal()">Gerenciar Talentos</button>
+        </div>
+        <div class="cards-grid">
+          ${talents.map(t => `
+            <div class="derived-card" style="padding:0.6rem;">
+              <strong>${this.escapeHtml(t.name)}</strong> <small class="hint">[${t.category}]</small>
+              <p style="font-size:0.86rem; margin-top:0.25rem;">${this.escapeHtml(t.desc)}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    ` : (inv.mode === "pulp" || inv.mode === "ddt" ? `
+      <div style="margin-bottom:1rem;" class="no-print">
+        <button class="btn btn-sm btn-outline" onclick="App.openTalentsEditorModal()">+ Adicionar Talentos Pulp / Velho Oeste</button>
+      </div>
+    ` : "");
+
+    const gridEl = document.getElementById("attributes-grid");
+    gridEl.innerHTML = coreHtml;
+    let existingTalentsBox = document.getElementById("sheet-talents-box");
+    if (!existingTalentsBox) {
+      existingTalentsBox = document.createElement("div");
+      existingTalentsBox.id = "sheet-talents-box";
+      gridEl.insertAdjacentElement("afterend", existingTalentsBox);
+    }
+    existingTalentsBox.innerHTML = talentsBlock;
+  },
+
+  openTalentsEditorModal() {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    const selected = inv.talents || [];
+    const html = `
+      <p class="hint" style="margin-bottom:0.65rem;">Marque os talentos do personagem:</p>
+      <div style="display:flex; flex-direction:column; gap:0.45rem;">
+        ${COC_DATA.pulpTalents.map(t => `
+          <label class="skill-row" style="cursor:pointer;">
+            <div class="skill-name-wrap" style="white-space:normal;">
+              <input type="checkbox" ${selected.includes(t.id) ? "checked" : ""} onchange="App.toggleSheetTalent('${t.id}', this.checked)">
+              <div>
+                <strong>${this.escapeHtml(t.name)}</strong> <small class="hint">[${t.category}]</small>
+                <div style="font-size:0.82rem;">${this.escapeHtml(t.desc)}</div>
+              </div>
+            </div>
+          </label>
+        `).join("")}
+      </div>
+    `;
+    this.openModal("Talentos Pulp & Velho Oeste", html);
+  },
+
+  toggleSheetTalent(talentId, checked) {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    inv.talents = inv.talents || [];
+    if (checked && !inv.talents.includes(talentId)) inv.talents.push(talentId);
+    if (!checked) inv.talents = inv.talents.filter(t => t !== talentId);
+    this.renderAttributes();
+    this.syncInvestigatorToJoinedCampaigns(inv);
+    this.saveState();
   },
 
   recalcDerived() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const hpMax = Math.floor((inv.attrs.CON + inv.attrs.TAM) / 10);
+    const hpMax = this.calcMaxHP(inv);
     const mpMax = this.fifth(inv.attrs.POD);
     const mythosVal = inv.skills["Mythos de Cthulhu"] ? inv.skills["Mythos de Cthulhu"].value : 0;
     const sanMax = Math.max(0, 99 - mythosVal);
@@ -1031,7 +1358,8 @@ const App = {
     const sk = inv.skills[name];
     if (!sk) return;
     const parsed = this.readDigitsOnly(inputEl.value);
-    const val = parsed === null ? 0 : Math.min(99, parsed);
+    const maxCap = inv.mode === "pulp" ? 150 : 99;
+    const val = parsed === null ? 0 : Math.min(maxCap, parsed);
     sk.value = val;
     const fracEl = document.getElementById("sfrac-" + encodedName);
     if (fracEl) fracEl.textContent = `${this.half(val)}/${this.fifth(val)}`;
@@ -1050,7 +1378,7 @@ const App = {
   addCustomSkill() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const name = prompt("Nome da nova especialização (ex: Ciência (Arqueologia Subaquática), Língua (Latim)):");
+    const name = prompt("Nome da nova especialização (ex: Ciência (Arqueologia Subaquática), Língua (Latim), Língua Indígena (Apache)):");
     if (!name || !name.trim()) return;
     const base = this.readDigitsOnly(prompt("Chance básica inicial (%):", "1")) ?? 1;
     inv.skills[name.trim()] = { value: base, base, checked: false };
@@ -1094,7 +1422,10 @@ const App = {
   addWeapon() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    inv.weapons.push({ name: "Revólver .38", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100" });
+    const defaultWeapon = inv.mode === "ddt"
+      ? { name: "Colt Peacemaker .45", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99" }
+      : { name: "Revólver .38", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100" };
+    inv.weapons.push(defaultWeapon);
     this.renderWeapons();
     this.saveState();
   },
@@ -1512,7 +1843,7 @@ const App = {
     }
     const title = prompt("Título da Campanha / Cenário:");
     if (!title || !title.trim()) return;
-    const era = prompt("Ambientação (ex: Anos 1920, Velho Oeste 1899, Era Moderna):", "Anos 1920") || "Anos 1920";
+    const era = prompt("Ambientação (ex: Anos 1920, Anos 1930 Pulp, Velho Oeste 1870, Era Moderna):", "Anos 1920") || "Anos 1920";
 
     const camp = {
       id: "camp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -1639,7 +1970,7 @@ const App = {
       const rosterHtml = (c.roster || []).length
         ? (c.roster || []).map(r => {
             const snap = r.snapshot || {};
-            const hpMax = snap.attrs ? Math.floor((snap.attrs.CON + snap.attrs.TAM) / 10) : "?";
+            const hpMax = snap.attrs ? this.calcMaxHP(snap) : "?";
             return `
               <div class="skill-row" style="margin-top:0.35rem;">
                 <div>
