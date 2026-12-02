@@ -420,6 +420,69 @@ const COC_DATA = {
     { name: "Uso de Corda/Laço", base: 5, ddt: true }
   ],
 
+  // Catálogo Oficial de Armas (7ª Edição + Pulp Cthulhu + Down Darker Trails)
+  weaponsCatalog: [
+    // --- VELHO OESTE (DOWN DARKER TRAILS — 1870s) ---
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Colt Peacemaker .45", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$10" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Colt Army .44", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$14" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Colt Navy .36", skill: "Armas de Fogo (Pistolas)", damage: "1D8", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$6" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Colt Dragoon .44", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$6" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Colt Pocket .31", skill: "Armas de Fogo (Pistolas)", damage: "1D8", range: "10m", attacks: "1 (3)", ammo: "5", malf: "99", cost: "$9" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Remington .44-40", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$15" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Smith & Wesson Schofield .45", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99", cost: "$13" },
+    { era: "1870", category: "Revólveres (Velho Oeste)", name: "Pistola LeMat .42 / Cal. 20", skill: "Armas de Fogo (Pistolas)", damage: "1D10+1 (ou 2D6/1D6/1D3)", range: "15m", attacks: "1 (3)", ammo: "9 + 1", malf: "99", cost: "$17" },
+    { era: "1870", category: "Armas Ocultáveis (Velho Oeste)", name: "Derringer .44", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "3m", attacks: "1", ammo: "1 ou 3", malf: "99", cost: "$2" },
+    { era: "1870", category: "Armas Ocultáveis (Velho Oeste)", name: "Remington 2-Tiros .41", skill: "Armas de Fogo (Pistolas)", damage: "1D10+1", range: "3m", attacks: "1 (2)", ammo: "2", malf: "99", cost: "$5" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Winchester '73 (.44-40)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+1", range: "80m", attacks: "1", ammo: "18", malf: "98", cost: "$20" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Winchester '76 (.45)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+3", range: "80m", attacks: "1", ammo: "14", malf: "98", cost: "$22" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Henry .44 (Repetição)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+1", range: "80m", attacks: "1", ammo: "16", malf: "98", cost: "$17" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Carabina Spencer .56", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+3", range: "50m", attacks: "1", ammo: "8", malf: "98", cost: "$18" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Sharps 'Big .50' (Rifle de Búfalo)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "3D6", range: "100m", attacks: "1/3", ammo: "1", malf: "99", cost: "$17" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Springfield Trapdoor .45-70", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+2", range: "100m", attacks: "1/3", ammo: "1", malf: "99", cost: "$12" },
+    { era: "1870", category: "Rifles & Carabinas (Velho Oeste)", name: "Rifle Hawken .50", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+4", range: "60m", attacks: "1/4", ammo: "1", malf: "98", cost: "$5" },
+    { era: "1870", category: "Espingardas (Velho Oeste)", name: "Espingarda Calibre 10 (2 Canos)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6+2 / 2D6+1 / 1D4", range: "10/20/50m", attacks: "1 ou 2", ammo: "2", malf: "99", cost: "$25" },
+    { era: "1870", category: "Espingardas (Velho Oeste)", name: "Espingarda Calibre 12 (2 Canos)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6 / 2D6 / 1D6", range: "10/20/50m", attacks: "1 ou 2", ammo: "2", malf: "99", cost: "$30" },
+    { era: "1870", category: "Espingardas (Velho Oeste)", name: "Espingarda Cano Serrado Cal. 12", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6 / 1D6", range: "5/10m", attacks: "1 ou 2", ammo: "2", malf: "99", cost: "$30" },
+    { era: "1870", category: "Pesadas & Explosivos (Velho Oeste)", name: "Metralhadora Gatling .58", skill: "Armas de Fogo (Metralhadoras)", damage: "2D6+4", range: "100m", attacks: "Rajada", ammo: "200", malf: "95", cost: "$120" },
+    { era: "1870", category: "Pesadas & Explosivos (Velho Oeste)", name: "Banana de Dinamite", skill: "Arremessar", damage: "4D10 (raio 3m)", range: "FOR/5m", attacks: "1/2", ammo: "1", malf: "98", cost: "$0,25" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Faca Bowie", skill: "Lutar (Briga)", damage: "1D4+2+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$2" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Arkansas Toothpick (Adaga)", skill: "Lutar (Briga)", damage: "1D6+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$2" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Sabre de Cavalaria", skill: "Lutar (Espadas)", damage: "1D8+1+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$5" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Tomahawk", skill: "Lutar (Briga)", damage: "1D6+1+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$2" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Laço (Lasso)", skill: "Uso de Corda/Laço", damage: "Enredar / Imobilizar", range: "5m", attacks: "1", ammo: "—", malf: "100", cost: "$1" },
+    { era: "1870", category: "Corpo a Corpo & Fronteira", name: "Chicote", skill: "Lutar (Chicotes)", damage: "1D3+½DX ou Enredar", range: "3m", attacks: "1", ammo: "—", malf: "100", cost: "$5" },
+
+    // --- ANOS 1920 / 1930 PULP ---
+    { era: "1920", category: "Pistolas & Revólveres (1920/30)", name: "Revólver .38 Especial", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100", cost: "$25" },
+    { era: "1920", category: "Pistolas & Revólveres (1920/30)", name: "Revólver .32", skill: "Armas de Fogo (Pistolas)", damage: "1D8", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100", cost: "$20" },
+    { era: "1920", category: "Pistolas & Revólveres (1920/30)", name: "Pistola Automática .32", skill: "Armas de Fogo (Pistolas)", damage: "1D8", range: "15m", attacks: "1 (3)", ammo: "8", malf: "99", cost: "$20" },
+    { era: "1920", category: "Pistolas & Revólveres (1920/30)", name: "Colt M1911 (.45 Automática)", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "7", malf: "100", cost: "$40" },
+    { era: "1920", category: "Pistolas & Revólveres (1920/30)", name: "Luger P08 (9mm)", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "8", malf: "99", cost: "$75" },
+    { era: "1920", category: "Rifles & Espingardas (1920/30)", name: "Rifle Lee-Enfield .303", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+4", range: "110m", attacks: "1", ammo: "10", malf: "100", cost: "$50" },
+    { era: "1920", category: "Rifles & Espingardas (1920/30)", name: "Rifle Springfield M1903 (.30-06)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6+4", range: "110m", attacks: "1", ammo: "5", malf: "100", cost: "$75" },
+    { era: "1920", category: "Rifles & Espingardas (1920/30)", name: "Carabina Lever-Action .30", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6", range: "50m", attacks: "1", ammo: "6", malf: "98", cost: "$19" },
+    { era: "1920", category: "Rifles & Espingardas (1920/30)", name: "Espingarda Calibre 12 (2 Canos)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6 / 2D6 / 1D6", range: "10/20/50m", attacks: "1 ou 2", ammo: "2", malf: "100", cost: "$40" },
+    { era: "1920", category: "Rifles & Espingardas (1920/30)", name: "Espingarda Calibre 12 (Cano Serrado)", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6 / 1D6", range: "5/10m", attacks: "1 ou 2", ammo: "2", malf: "100", cost: "$40" },
+    { era: "1920", category: "Automáticas & Pulp (1920/30)", name: "Submetralhadora Thompson (.45)", skill: "Armas de Fogo (Submetralhadoras)", damage: "1D10+2", range: "20m", attacks: "1 ou Rajada", ammo: "20/30/50", malf: "96", cost: "$200" },
+    { era: "1920", category: "Automáticas & Pulp (1920/30)", name: "Fuzil Automático Browning (BAR)", skill: "Armas de Fogo (Metralhadoras)", damage: "2D6+4", range: "90m", attacks: "1 (2) ou Rajada", ammo: "20", malf: "100", cost: "$800" },
+    { era: "1920", category: "Automáticas & Pulp (1920/30)", name: "Raio da Morte [Ciência Estranha Pulp]", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "1D10+5 (ignora armadura)", range: "30m", attacks: "1", ammo: "1D8", malf: "96", cost: "$1.000" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Faca de Trincheira / Punhal", skill: "Lutar (Briga)", damage: "1D4+2+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$2" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Bastão de Beisebol / Porrete", skill: "Lutar (Briga)", damage: "1D8+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$3" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Soco Inglês", skill: "Lutar (Briga)", damage: "1D3+1+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$1" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Espada / Florete / Katana", skill: "Lutar (Espadas)", damage: "1D8+1+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$30" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Machado de Lenhador", skill: "Lutar (Machados)", damage: "1D8+2+DX", range: "Toque", attacks: "1", ammo: "—", malf: "—", cost: "$5" },
+    { era: "1920", category: "Corpo a Corpo & Explosivos", name: "Coquetel Molotov", skill: "Arremessar", damage: "2D6 + fogo", range: "FOR/5m", attacks: "1/2", ammo: "1", malf: "95", cost: "—" },
+
+    // --- ERA MODERNA ---
+    { era: "modern", category: "Armas Modernas", name: "Pistola Glock 17 (9mm)", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "17", malf: "98", cost: "$500" },
+    { era: "modern", category: "Armas Modernas", name: "Revólver .357 Magnum", skill: "Armas de Fogo (Pistolas)", damage: "1D8+1D4", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100", cost: "$425" },
+    { era: "modern", category: "Armas Modernas", name: "Desert Eagle .50 AE", skill: "Armas de Fogo (Pistolas)", damage: "1D10+1D6+3", range: "15m", attacks: "1 (3)", ammo: "7", malf: "94", cost: "$1.250" },
+    { era: "modern", category: "Armas Modernas", name: "Submetralhadora HK MP5 (9mm)", skill: "Armas de Fogo (Submetralhadoras)", damage: "1D10", range: "20m", attacks: "1 (2) ou Rajada", ammo: "30", malf: "97", cost: "$1.500" },
+    { era: "modern", category: "Armas Modernas", name: "Fuzil de Assalto M16A2 / AR-15", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "2D6", range: "110m", attacks: "1 (3) ou Rajada", ammo: "30", malf: "97", cost: "$900" },
+    { era: "modern", category: "Armas Modernas", name: "Espingarda Benelli M3 Cal. 12", skill: "Armas de Fogo (Rifles/Espingardas)", damage: "4D6 / 2D6 / 1D6", range: "10/20/50m", attacks: "1 (2)", ammo: "7", malf: "100", cost: "$1.100" },
+    { era: "modern", category: "Armas Modernas", name: "Taser (Arma de Choque)", skill: "Armas de Fogo (Pistolas)", damage: "Atordoar 1D6 rodadas", range: "5m", attacks: "1", ammo: "1", malf: "95", cost: "$400" }
+  ],
+
   // Bestiário Completo (7ª Edição + Pulp Cthulhu + Down Darker Trails)
   bestiary: [
     // --- MONSTROS DO MYTHOS ---
@@ -618,3 +681,5 @@ const COC_DATA = {
     }
   ]
 };
+```[cite: 13, 183, 228, 229, 230, 231]
+
