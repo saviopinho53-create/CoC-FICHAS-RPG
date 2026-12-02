@@ -326,6 +326,7 @@ const App = {
         ],
         spells: [],
         tomes: [],
+        mountsVehicles: [],
         backstory: {
           personalDesc: "", ideology: "", significantPeople: "", meaningfulLocations: "",
           treasuredPossessions: "", traits: "", injuriesScars: "", phobiasManias: ""
@@ -1043,6 +1044,7 @@ const App = {
     this.renderSkills();
     this.renderWeapons();
     this.renderSheetMagic();
+    this.renderMountsAndVehicles();
     this.renderBackstory();
     this.navigate("sheet");
   },
@@ -1746,6 +1748,145 @@ const App = {
     this.saveState();
   },
 
+  /* ==================== MONTARIAS & VEÍCULOS ==================== */
+  getMountsAndVehiclesCatalog() {
+    return [
+      { kind: "Montaria", name: "Cavalo de Montaria (Padrão)", mov: 11, hp: 19, body: 3, armor: "0", str: 140, notes: "Obediência: Cavalgar ou Treinar Animais. Coice/Mordida 25% (1D8+DX)." },
+      { kind: "Montaria", name: "Cavalo de Montaria (Qualidade Superior)", mov: 12, hp: 22, body: 3, armor: "0", str: 150, notes: "Mais rápido em perseguições; obedece com mais facilidade." },
+      { kind: "Montaria", name: "Mula", mov: 10, hp: 16, body: 3, armor: "0", str: 140, notes: "Resistente e firme em trilhas difíceis. Coice/Mordida 20% (1D6+DX)." },
+      { kind: "Montaria", name: "Burro / Jumento", mov: 9, hp: 14, body: 2, armor: "0", str: 110, notes: "Obediência exige Cavalgar ou Treinar Animais Difícil." },
+      { kind: "Veículo", name: "Charrete / Buggy (1 Cavalo)", mov: 10, hp: 25, body: 4, armor: "0 (1–2 pass.)", str: 0, notes: "Perícia: Conduzir Carroça/Diligência. Leve e ágil em estradas." },
+      { kind: "Veículo", name: "Carroça Leve / Pesada", mov: 10, hp: 45, body: 6, armor: "0 (4–6 pass.)", str: 0, notes: "Perícia: Conduzir Carroça/Diligência. Boa carga para suprimentos." },
+      { kind: "Veículo", name: "Diligência Concord (4–6 Cavalos)", mov: 10, hp: 60, body: 7, armor: "1 (4–6 pass.)", str: 0, notes: "Blindagem 1 para passageiros contra ataques externos." },
+      { kind: "Veículo", name: "Trem / Locomotiva", mov: 12, hp: 100, body: 12, armor: "1 (vários)", str: 0, notes: "Alta velocidade e Corpo 12; perigos em curvas, pontes e trilhos." }
+    ];
+  },
+
+  renderMountsAndVehicles() {
+    const inv = this.getCurrentInvestigator();
+    const wrap = document.getElementById("mounts-vehicles-list");
+    if (!inv || !wrap) return;
+    inv.mountsVehicles = inv.mountsVehicles || [];
+
+    if (!inv.mountsVehicles.length) {
+      wrap.innerHTML = `<div class="empty-state" style="padding:1.25rem;"><p>Nenhuma montaria ou veículo registrado ainda.</p></div>`;
+      return;
+    }
+
+    wrap.innerHTML = inv.mountsVehicles.map((item, idx) => `
+      <div class="derived-card mount-vehicle-card">
+        <div class="section-subbar" style="margin-bottom:0.35rem;">
+          <div>
+            <span class="monster-cat">${this.escapeHtml(item.kind || "Montaria / Veículo")}</span>
+            <h4 style="margin:0;">${this.escapeHtml(item.name || "Sem Nome")}</h4>
+          </div>
+          <button class="btn btn-sm btn-danger no-print" onclick="App.removeMountVehicle(${idx})">&times;</button>
+        </div>
+        <div class="derived-controls">
+          <label>PV Atual <input type="text" inputmode="numeric" value="${item.hpCur ?? item.hpMax ?? 15}" oninput="App.updateMountVehicleNum(${idx}, 'hpCur', this.value)"></label>
+          <label>PV Máx <input type="text" inputmode="numeric" value="${item.hpMax ?? 15}" oninput="App.updateMountVehicleNum(${idx}, 'hpMax', this.value)"></label>
+          <label>MOV <input type="text" inputmode="numeric" value="${item.mov ?? 10}" oninput="App.updateMountVehicleNum(${idx}, 'mov', this.value)"></label>
+          <label>Corpo <input type="text" inputmode="numeric" value="${item.body ?? 3}" oninput="App.updateMountVehicleNum(${idx}, 'body', this.value)"></label>
+        </div>
+        <div class="derived-controls" style="margin-bottom:0.35rem;">
+          <label>Blindagem <input type="text" value="${this.escapeAttr(item.armor || "0")}" oninput="App.updateMountVehicleField(${idx}, 'armor', this.value)"></label>
+          <label>FOR (se montaria) <input type="text" inputmode="numeric" value="${item.str ?? 0}" oninput="App.updateMountVehicleNum(${idx}, 'str', this.value)"></label>
+        </div>
+        <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--ink-muted);">Notas &amp; Obediência
+          <input type="text" style="width:100%; font-weight:400;" value="${this.escapeAttr(item.notes || "")}" oninput="App.updateMountVehicleField(${idx}, 'notes', this.value)">
+        </label>
+      </div>
+    `).join("");
+  },
+
+  openMountVehiclePicker() {
+    const catalog = this.getMountsAndVehiclesCatalog();
+    const html = `
+      <p class="hint" style="margin-bottom:0.75rem;">Escolha uma montaria ou veículo do Velho Oeste / viagens ou crie um personalizado:</p>
+      <div style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.75rem;">
+        ${catalog.map((m, idx) => `
+          <div class="skill-row" style="align-items:center;">
+            <div style="flex:1; min-width:0;">
+              <strong>${this.escapeHtml(m.name)}</strong> <small class="hint">[${this.escapeHtml(m.kind)}]</small>
+              <div style="font-size:0.82rem; color:var(--ink-muted);">
+                PV: <strong>${m.hp}</strong> • MOV: <strong>${m.mov}</strong> • Corpo: <strong>${m.body}</strong> • Blindagem: ${this.escapeHtml(m.armor)}
+                ${m.str ? ` • FOR: ${m.str}` : ""}
+              </div>
+              <div style="font-size:0.8rem;">${this.escapeHtml(m.notes)}</div>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="App.addCatalogMountVehicle(${idx})">Adicionar</button>
+          </div>
+        `).join("")}
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="App.addCustomMountVehicle()">+ Montaria / Veículo Personalizado</button>
+    `;
+    this.openModal("Catálogo de Montarias & Veículos", html);
+  },
+
+  addCatalogMountVehicle(idx) {
+    const inv = this.getCurrentInvestigator();
+    const item = this.getMountsAndVehiclesCatalog()[idx];
+    if (!inv || !item) return;
+    inv.mountsVehicles = inv.mountsVehicles || [];
+    inv.mountsVehicles.push({
+      kind: item.kind,
+      name: item.name,
+      hpCur: item.hp,
+      hpMax: item.hp,
+      mov: item.mov,
+      body: item.body,
+      armor: item.armor,
+      str: item.str,
+      notes: item.notes
+    });
+    this.renderMountsAndVehicles();
+    this.saveState();
+    this.closeModal();
+  },
+
+  addCustomMountVehicle() {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    inv.mountsVehicles = inv.mountsVehicles || [];
+    inv.mountsVehicles.push({
+      kind: "Veículo / Montaria",
+      name: "Nova Montaria ou Veículo",
+      hpCur: 15,
+      hpMax: 15,
+      mov: 10,
+      body: 3,
+      armor: "0",
+      str: 0,
+      notes: ""
+    });
+    this.renderMountsAndVehicles();
+    this.saveState();
+    this.closeModal();
+  },
+
+  updateMountVehicleNum(idx, key, rawVal) {
+    const inv = this.getCurrentInvestigator();
+    if (!inv || !inv.mountsVehicles?.[idx]) return;
+    const parsed = this.readDigitsOnly(rawVal);
+    inv.mountsVehicles[idx][key] = parsed === null ? 0 : parsed;
+    this.saveState();
+  },
+
+  updateMountVehicleField(idx, key, val) {
+    const inv = this.getCurrentInvestigator();
+    if (!inv || !inv.mountsVehicles?.[idx]) return;
+    inv.mountsVehicles[idx][key] = val;
+    this.saveState();
+  },
+
+  removeMountVehicle(idx) {
+    const inv = this.getCurrentInvestigator();
+    if (!inv || !inv.mountsVehicles) return;
+    inv.mountsVehicles.splice(idx, 1);
+    this.renderMountsAndVehicles();
+    this.saveState();
+  },
+
   /* ==================== ANTECEDENTES & EDITOR DEDICADO ==================== */
   renderBackstory() {
     const inv = this.getCurrentInvestigator();
@@ -1953,7 +2094,7 @@ const App = {
           <label>POD <input type="text" inputmode="numeric" id="cm-pod" value="60"></label>
           <label>PV <input type="text" inputmode="numeric" id="cm-hp" value="15"></label>
           <label>PM <input type="text" inputmode="numeric" id="cm-mp" value="12"></label>
-          <label>MOV <input type="text" id="cm-mov" value="8"></label>
+          <label>MOV <input type="text" inputmode="numeric" id="cm-mov" value="8"></label>
         </div>
         <label>Ataques <input type="text" id="cm-attacks" placeholder="Garras 50% (1D6+DX)"></label>
         <label>Armadura <input type="text" id="cm-armor" placeholder="2 pontos"></label>
