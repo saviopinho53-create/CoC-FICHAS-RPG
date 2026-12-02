@@ -10,6 +10,10 @@ const App = {
     campaigns: [],
     customMonsters: [],
     pendingJoinCampaignId: null,
+    activeCampaignId: null,
+    activeCampaignTab: "agents",
+    activeCombatId: null,
+    combatDraft: null,
     wizard: null
   },
 
@@ -1501,7 +1505,7 @@ const App = {
     this.saveState();
   },
 
-  /* ==================== GRIMÓRIO & TOMOS NA FICHA ==================== */
+  /* ==================== GRIMÓRIO & CRIADOR DE FEITIÇOS ESTILO CoC ==================== */
   renderSheetMagic() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
@@ -1510,12 +1514,24 @@ const App = {
 
     document.getElementById("sheet-spells-list").innerHTML = inv.spells.length ? inv.spells.map((sp, idx) => `
       <div class="mythos-card">
-        <div style="display:flex; justify-content:space-between; align-items:start;">
-          <h4>${this.escapeHtml(sp.name)}</h4>
-          <button class="btn btn-sm btn-danger no-print" onclick="App.removeSheetSpell(${idx})">&times;</button>
+        <div style="display:flex; justify-content:space-between; align-items:start; gap:0.5rem;">
+          <div>
+            ${sp.category ? `<span class="monster-cat">${this.escapeHtml(sp.category)}</span>` : ""}
+            <h4>${this.escapeHtml(sp.name)}</h4>
+          </div>
+          <div class="btn-group no-print">
+            <button class="btn btn-sm btn-outline" onclick="App.openSpellCreatorModal(${idx})">Editar</button>
+            <button class="btn btn-sm btn-danger" onclick="App.removeSheetSpell(${idx})">&times;</button>
+          </div>
         </div>
-        <p class="monster-cat">Custo: ${this.escapeHtml(sp.cost)} • Tempo: ${this.escapeHtml(sp.time)}</p>
-        <p style="font-size:0.9rem; margin-top:0.35rem;">${this.escapeHtml(sp.desc)}</p>
+        <p class="monster-cat" style="margin-top:0.25rem;">
+          Custo: ${this.escapeHtml(sp.cost || "—")} • Conjuração: ${this.escapeHtml(sp.time || "—")}
+          ${sp.range ? ` • Alcance: ${this.escapeHtml(sp.range)}` : ""}
+          ${sp.duration ? ` • Duração: ${this.escapeHtml(sp.duration)}` : ""}
+        </p>
+        ${sp.resistance ? `<p style="font-size:0.84rem; color:var(--accent-crimson); margin-top:0.2rem;"><strong>Teste / Resistência:</strong> ${this.escapeHtml(sp.resistance)}</p>` : ""}
+        <p style="font-size:0.9rem; margin-top:0.35rem; white-space:pre-wrap;">${this.escapeHtml(sp.desc || "")}</p>
+        ${sp.variants ? `<p style="font-size:0.84rem; margin-top:0.35rem; padding-top:0.3rem; border-top:1px dashed var(--border-ink);"><strong>Custos Alternativos / Consequências:</strong> ${this.escapeHtml(sp.variants)}</p>` : ""}
       </div>
     `).join("") : `<div class="empty-state"><p>Nenhum feitiço ou ritual aprendido ainda.</p></div>`;
 
@@ -1552,24 +1568,126 @@ const App = {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
     inv.spells = inv.spells || [];
-    inv.spells.push({ ...COC_DATA.mythosBook.spells[spellIdx] });
+    inv.spells.push({
+      category: "Feitiço do Mythos",
+      range: "Variável",
+      duration: "Instantâneo",
+      resistance: "Teste Resistido de POD",
+      variants: "",
+      ...COC_DATA.mythosBook.spells[spellIdx]
+    });
     this.renderSheetMagic();
     this.saveState();
     this.closeModal();
   },
 
   addCustomSpell() {
+    this.openSpellCreatorModal(null);
+  },
+
+  openSpellCreatorModal(editIdx = null) {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const name = prompt("Nome do Feitiço ou Ritual:");
-    if (!name) return;
-    const cost = prompt("Custo (PM e Perda de SAN):", "4 PM, 1D4 SAN") || "—";
-    const time = prompt("Tempo de Conjuração:", "Instantâneo") || "—";
-    const desc = prompt("Efeito e mecânica:") || "";
+    const isEdit = editIdx !== null && inv.spells && inv.spells[editIdx];
+    const sp = isEdit ? inv.spells[editIdx] : {
+      name: "",
+      category: "Feitiço do Mythos",
+      cost: "4 PM, 1D4 SAN",
+      time: "Instantâneo",
+      range: "10m / Toque",
+      duration: "Instantâneo",
+      resistance: "Teste Resistido de POD",
+      desc: "",
+      variants: ""
+    };
+
+    const categories = [
+      "Feitiço do Mythos",
+      "Contato / Convocação",
+      "Portal / Viagem",
+      "Bênção / Proteção",
+      "Magia Xamânica [Velho Oeste]",
+      "Poder Psíquico [Pulp]"
+    ];
+
+    const html = `
+      <form onsubmit="App.saveCustomSpellForm(event, ${isEdit ? editIdx : "null"})" class="spell-form-grid">
+        <div class="spell-form-row spell-form-2col">
+          <label>Nome do Feitiço / Ritual*
+            <input type="text" id="sp-name" required placeholder="Ex: Símbolo Ancestral, Murchar..." value="${this.escapeAttr(sp.name)}">
+          </label>
+          <label>Tradição / Categoria
+            <select id="sp-cat">
+              ${categories.map(c => `<option value="${c}" ${sp.category === c ? "selected" : ""}>${c}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+
+        <div class="spell-form-row spell-form-3col">
+          <label>Custo (PM e SAN)*
+            <input type="text" id="sp-cost" required placeholder="Ex: 8 PM, 1D6 SAN" value="${this.escapeAttr(sp.cost)}">
+          </label>
+          <label>Tempo de Conjuração
+            <input type="text" id="sp-time" placeholder="Ex: Instantâneo, 5 rodadas" value="${this.escapeAttr(sp.time)}">
+          </label>
+          <label>Alcance / Alvo
+            <input type="text" id="sp-range" placeholder="Ex: 10m, 1 criatura" value="${this.escapeAttr(sp.range || "")}">
+          </label>
+        </div>
+
+        <div class="spell-form-row spell-form-2col">
+          <label>Duração
+            <input type="text" id="sp-duration" placeholder="Ex: Instantâneo, 1D6 rodadas, Permanente" value="${this.escapeAttr(sp.duration || "")}">
+          </label>
+          <label>Teste / Resistência
+            <input type="text" id="sp-res" placeholder="Ex: Teste Resistido de POD, INT Difícil" value="${this.escapeAttr(sp.resistance || "")}">
+          </label>
+        </div>
+
+        <label>Efeito Arcano &amp; Mecânica*
+          <textarea id="sp-desc" rows="3" required placeholder="Descreva o efeito do feitiço, dano, bônus ou condições impostas...">${this.escapeHtml(sp.desc || "")}</textarea>
+        </label>
+
+        <label>Custos Alternativos / Conjuração Forçada / Variantes
+          <textarea id="sp-variants" rows="2" placeholder="Opcional: sacrifício de PV, versão mais potente com mais PM, efeito de falha...">${this.escapeHtml(sp.variants || "")}</textarea>
+        </label>
+
+        <div class="btn-group" style="justify-content:flex-end; margin-top:0.35rem;">
+          <button type="button" class="btn btn-outline" onclick="App.closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">${isEdit ? "Salvar Alterações" : "Adicionar ao Grimório"}</button>
+        </div>
+      </form>
+    `;
+    this.openModal(isEdit ? "Editar Feitiço / Ritual" : "Novo Feitiço / Ritual do Mythos", html);
+  },
+
+  saveCustomSpellForm(e, editIdx) {
+    e.preventDefault();
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
     inv.spells = inv.spells || [];
-    inv.spells.push({ name, cost, time, desc });
+
+    const spellObj = {
+      name: document.getElementById("sp-name").value.trim(),
+      category: document.getElementById("sp-cat").value,
+      cost: document.getElementById("sp-cost").value.trim(),
+      time: document.getElementById("sp-time").value.trim() || "Instantâneo",
+      range: document.getElementById("sp-range").value.trim(),
+      duration: document.getElementById("sp-duration").value.trim(),
+      resistance: document.getElementById("sp-res").value.trim(),
+      desc: document.getElementById("sp-desc").value.trim(),
+      variants: document.getElementById("sp-variants").value.trim()
+    };
+
+    if (editIdx !== null && inv.spells[editIdx]) {
+      inv.spells[editIdx] = spellObj;
+    } else {
+      inv.spells.push(spellObj);
+    }
+
     this.renderSheetMagic();
     this.saveState();
+    this.closeModal();
   },
 
   removeSheetSpell(idx) {
@@ -1583,13 +1701,41 @@ const App = {
   addSheetTome() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const name = prompt("Título do Tomo ou Artefato:");
-    if (!name) return;
-    const notes = prompt("Progresso de leitura, ganho de Mythos ou propriedades:") || "";
+    const html = `
+      <form onsubmit="App.saveSheetTomeForm(event)" class="spell-form-grid">
+        <label>Título do Tomo ou Artefato*
+          <input type="text" id="tm-name" required placeholder="Ex: Necronomicon (Tradução de Olaus Wormius)">
+        </label>
+        <label>Idioma &amp; Tempo de Estudo
+          <input type="text" id="tm-lang" placeholder="Ex: Latim • 34 semanas (12 concluídas)">
+        </label>
+        <label>Notas, Ganho de Mythos &amp; Feitiços Contidos
+          <textarea id="tm-notes" rows="3" placeholder="Anotações de leitura, perda de Sanidade, propriedades arcanas..."></textarea>
+        </label>
+        <div class="btn-group" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="App.closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Registrar Tomo / Artefato</button>
+        </div>
+      </form>
+    `;
+    this.openModal("Registrar Tomo Arcano ou Artefato", html);
+  },
+
+  saveSheetTomeForm(e) {
+    e.preventDefault();
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
     inv.tomes = inv.tomes || [];
-    inv.tomes.push({ name, notes });
+    const name = document.getElementById("tm-name").value.trim();
+    const lang = document.getElementById("tm-lang").value.trim();
+    const notes = document.getElementById("tm-notes").value.trim();
+    inv.tomes.push({
+      name,
+      notes: lang ? `[${lang}] ${notes}` : notes
+    });
     this.renderSheetMagic();
     this.saveState();
+    this.closeModal();
   },
 
   removeSheetTome(idx) {
@@ -1807,7 +1953,7 @@ const App = {
           <label>POD <input type="text" inputmode="numeric" id="cm-pod" value="60"></label>
           <label>PV <input type="text" inputmode="numeric" id="cm-hp" value="15"></label>
           <label>PM <input type="text" inputmode="numeric" id="cm-mp" value="12"></label>
-          <label>MOV <input type="text" inputmode="numeric" id="cm-mov" value="8"></label>
+          <label>MOV <input type="text" id="cm-mov" value="8"></label>
         </div>
         <label>Ataques <input type="text" id="cm-attacks" placeholder="Garras 50% (1D6+DX)"></label>
         <label>Armadura <input type="text" id="cm-armor" placeholder="2 pontos"></label>
@@ -1890,35 +2036,117 @@ const App = {
     document.querySelectorAll(".mtab-content").forEach(c => c.classList.toggle("active", c.id === `mtab-${tabId}`));
   },
 
-  /* ==================== CAMPANHAS & CONVITE POR LINK ==================== */
-  async createCampaign() {
+  /* ==================== CAMPANHAS, ESCUDO DO GUARDIÃO & COMBATES ==================== */
+  createCampaign() {
     if (!this.state.user) {
       alert("Faça login na sua conta primeiro para criar campanhas compartilháveis por link.");
       this.openAuthModal();
       return;
     }
-    const title = prompt("Título da Campanha / Cenário:");
-    if (!title || !title.trim()) return;
-    const era = prompt("Ambientação (ex: Anos 1920, Anos 1930 Pulp, Velho Oeste 1870, Era Moderna):", "Anos 1920") || "Anos 1920";
+    this.openCampaignEditorModal(null);
+  },
 
-    const camp = {
-      id: "camp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-      keeperUid: this.state.user.uid,
-      keeperEmail: this.state.user.email,
-      memberUids: [this.state.user.uid],
-      title: title.trim(),
-      era,
-      clues: "",
-      roster: []
+  openCampaignEditorModal(campId = null) {
+    const existing = campId ? this.state.campaigns.find(c => c.id === campId) : null;
+    const data = existing || {
+      title: "",
+      era: "Anos 1920 (7ª Edição)",
+      keeperScreenPrivate: false,
+      description: ""
     };
 
-    if (window.FirebaseService) {
+    const eras = [
+      "Anos 1920 (7ª Edição)",
+      "Anos 1930 (Pulp Cthulhu)",
+      "Velho Oeste 1870 (Down Darker Trails)",
+      "Era Moderna (7ª Edição)"
+    ];
+
+    const html = `
+      <form onsubmit="App.saveCampaignForm(event, ${existing ? `'${existing.id}'` : "null"})" class="camp-form-grid">
+        <label>Nome da Campanha*
+          <input type="text" id="camp-form-title" required placeholder="Ex: As Máscaras de Nyarlathotep" value="${this.escapeAttr(data.title)}">
+        </label>
+
+        <label>Sistema &amp; Ambientação
+          <select id="camp-form-era">
+            ${eras.map(er => `<option value="${er}" ${data.era === er ? "selected" : ""}>${er}</option>`).join("")}
+            ${!eras.includes(data.era) && data.era ? `<option value="${this.escapeAttr(data.era)}" selected>${this.escapeHtml(data.era)}</option>` : ""}
+          </select>
+        </label>
+
+        <div>
+          <label style="font-weight:700;">Escudo do Guardião Privado</label>
+          <p class="hint" style="margin-bottom:0.4rem;">Quando ligado, oculta notas secretas do Guardião e combates ocultos dos jogadores.</p>
+          <div class="toggle-pill-group">
+            <label class="toggle-pill">
+              <input type="radio" name="camp-shield" value="off" ${!data.keeperScreenPrivate ? "checked" : ""}>
+              <span>DESLIGADO</span>
+            </label>
+            <label class="toggle-pill">
+              <input type="radio" name="camp-shield" value="on" ${data.keeperScreenPrivate ? "checked" : ""}>
+              <span>LIGADO</span>
+            </label>
+          </div>
+        </div>
+
+        <label>Descrição &amp; Sinopse da Mesa
+          <textarea id="camp-form-desc" rows="4" placeholder="Ambientação, premissa inicial, regras opcionais ativas (Pulp-O-Meter, Velho Oeste, etc.)...">${this.escapeHtml(data.description || "")}</textarea>
+        </label>
+
+        <div class="btn-group" style="justify-content:flex-end; margin-top:0.4rem;">
+          <button type="button" class="btn btn-outline" onclick="App.closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">${existing ? "Salvar Campanha" : "Criar Campanha"}</button>
+        </div>
+      </form>
+    `;
+    this.openModal(existing ? "Editar Campanha" : "Criar Campanha", html);
+  },
+
+  async saveCampaignForm(e, campId) {
+    e.preventDefault();
+    const title = document.getElementById("camp-form-title").value.trim();
+    const era = document.getElementById("camp-form-era").value;
+    const shieldVal = document.querySelector('input[name="camp-shield"]:checked')?.value === "on";
+    const description = document.getElementById("camp-form-desc").value.trim();
+
+    let camp;
+    if (campId) {
+      camp = this.state.campaigns.find(c => c.id === campId);
+      if (!camp) return;
+      camp.title = title;
+      camp.era = era;
+      camp.keeperScreenPrivate = shieldVal;
+      camp.description = description;
+    } else {
+      camp = {
+        id: "camp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        keeperUid: this.state.user.uid,
+        keeperEmail: this.state.user.email,
+        memberUids: [this.state.user.uid],
+        title,
+        era,
+        keeperScreenPrivate: shieldVal,
+        hideAgentsFromPlayers: false,
+        description,
+        clues: "",
+        keeperSecretNotes: "",
+        roster: [],
+        combats: []
+      };
+      this.state.campaigns.unshift(camp);
+    }
+
+    this.state.activeCampaignId = camp.id;
+    this.state.activeCampaignTab = "agents";
+    this.closeModal();
+
+    if (window.FirebaseService && this.state.user) {
       await window.FirebaseService.saveCampaign(camp);
     } else {
-      this.state.campaigns.unshift(camp);
       this.saveState();
-      this.renderCampaignList();
     }
+    this.renderCampaignHub();
   },
 
   getCampaignInviteLink(campId) {
@@ -2000,6 +2228,7 @@ const App = {
     if (!inv || !this.state.user || !window.FirebaseService) return;
 
     await window.FirebaseService.joinCampaignWithInvestigator(campId, this.state.user, inv);
+    this.state.activeCampaignId = campId;
     this.closeModal();
     this.navigate("campaigns");
   },
@@ -2013,7 +2242,38 @@ const App = {
     }
   },
 
+  openCampaignHub(campId, tab = "agents") {
+    this.state.activeCampaignId = campId;
+    this.state.activeCampaignTab = tab;
+    this.state.activeCombatId = null;
+    this.state.combatDraft = null;
+    this.renderCampaignHub();
+  },
+
+  closeCampaignHub() {
+    this.state.activeCampaignId = null;
+    this.state.activeCombatId = null;
+    this.state.combatDraft = null;
+    this.renderCampaignList();
+  },
+
+  switchCampaignTab(tab) {
+    this.state.activeCampaignTab = tab;
+    this.state.activeCombatId = null;
+    this.state.combatDraft = null;
+    this.renderCampaignHub();
+  },
+
   renderCampaignList() {
+    if (this.state.activeCampaignId) {
+      const exists = this.state.campaigns.some(c => c.id === this.state.activeCampaignId);
+      if (exists) {
+        this.renderCampaignHub();
+        return;
+      }
+      this.state.activeCampaignId = null;
+    }
+
     const container = document.getElementById("campaigns-list");
     if (!this.state.campaigns.length) {
       container.innerHTML = `<div class="empty-state"><h3>Nenhuma Campanha Ativa</h3><p>Faça login e clique em <strong>+ Nova Campanha</strong> para criar uma mesa e gerar seu link de convite, ou entre usando o link de um Guardião.</p></div>`;
@@ -2021,45 +2281,585 @@ const App = {
     }
 
     const myUid = this.state.user ? this.state.user.uid : "";
-    container.innerHTML = this.state.campaigns.map((c, idx) => {
+    container.innerHTML = this.state.campaigns.map(c => {
       const isKeeper = c.keeperUid === myUid;
-      const rosterHtml = (c.roster || []).length
-        ? (c.roster || []).map(r => {
-            const snap = r.snapshot || {};
-            const hpMax = snap.attrs ? this.calcMaxHP(snap) : "?";
-            return `
-              <div class="skill-row" style="margin-top:0.35rem;">
-                <div>
-                  <strong>${this.escapeHtml(snap.name || "Investigador")}</strong> <small class="hint">(${this.escapeHtml(r.ownerEmail || "")})</small><br>
-                  <small>PV: ${snap.hpCurrent ?? "?"}/${hpMax} • SAN: ${snap.sanCurrent ?? "?"} • PM: ${snap.mpCurrent ?? "?"}</small>
-                </div>
-                ${isKeeper ? `<button class="btn btn-sm btn-outline" onclick="App.inspectRosterSheet('${c.id}', '${r.investigatorId}')">Ver Ficha</button>` : ""}
-              </div>
-            `;
-          }).join("")
-        : `<p class="hint">Nenhum investigador vinculado ainda.</p>`;
+      const rosterCount = (c.roster || []).length;
+      const combatCount = (c.combats || []).length;
 
       return `
         <article class="dossier-card">
           <div>
             <span class="monster-cat">${this.escapeHtml(c.era)} • ${isKeeper ? "Você é o Guardião" : "Jogador"}</span>
             <h3>${this.escapeHtml(c.title)}</h3>
-            <div style="margin-top:0.65rem;">
-              <strong style="font-size:0.88rem;">Investigadores na Mesa:</strong>
-              ${rosterHtml}
-            </div>
-            <label style="display:block; margin-top:0.75rem; font-size:0.85rem; font-weight:700;">Diário &amp; Pistas da Campanha
-              <textarea rows="3" style="width:100%;" ${!isKeeper ? "readonly" : ""} oninput="App.updateCampaignField(${idx}, 'clues', this.value)">${this.escapeHtml(c.clues || "")}</textarea>
-            </label>
+            ${c.description ? `<p style="font-size:0.9rem; margin-top:0.35rem; color:var(--ink-muted);">${this.escapeHtml(c.description)}</p>` : ""}
+            <p style="margin-top:0.65rem; font-size:0.88rem;">
+              <strong>Investigadores:</strong> ${rosterCount} &bull;
+              <strong>Combates:</strong> ${combatCount} &bull;
+              <strong>Escudo Privado:</strong> ${c.keeperScreenPrivate ? "Ligado" : "Desligado"}
+            </p>
           </div>
           <div class="btn-group">
-            <button class="btn btn-sm btn-secondary" onclick="App.copyInviteLink('${c.id}')">🔗 Copiar Link de Convite</button>
-            ${!isKeeper ? `<button class="btn btn-sm btn-primary" onclick="App.openJoinCampaignModal(App.state.campaigns[${idx}])">Trocar Meu Investigador</button>` : ""}
+            <button class="btn btn-sm btn-primary" onclick="App.openCampaignHub('${c.id}', 'agents')">Abrir Mesa / Painel</button>
+            <button class="btn btn-sm btn-secondary" onclick="App.copyInviteLink('${c.id}')">🔗 Convidar</button>
             ${isKeeper ? `<button class="btn btn-sm btn-danger" onclick="App.deleteCampaign('${c.id}')">Excluir</button>` : ""}
           </div>
         </article>
       `;
     }).join("");
+  },
+
+  renderCampaignHub() {
+    const container = document.getElementById("campaigns-list");
+    const camp = this.state.campaigns.find(c => c.id === this.state.activeCampaignId);
+    if (!camp) {
+      this.closeCampaignHub();
+      return;
+    }
+
+    const myUid = this.state.user ? this.state.user.uid : "";
+    const isKeeper = camp.keeperUid === myUid;
+    const tab = this.state.activeCampaignTab || "agents";
+
+    const headerBar = `
+      <div class="camp-hub-wrapper" style="grid-column:1/-1;">
+        <div class="section-subbar" style="margin-bottom:0.75rem;">
+          <button class="btn btn-sm btn-outline" onclick="App.closeCampaignHub()">← Todas as Campanhas</button>
+          <div class="btn-group">
+            ${isKeeper ? `<button class="btn btn-sm btn-outline" onclick="App.openCampaignHub('${camp.id}', 'agents')">+ Adicionar Investigadores</button>` : ""}
+            <button class="btn btn-sm btn-secondary" onclick="App.copyInviteLink('${camp.id}')">🔗 Convidar Jogadores</button>
+            ${isKeeper ? `<button class="btn btn-sm btn-outline" onclick="App.openCampaignEditorModal('${camp.id}')">Editar Campanha</button>` : ""}
+            ${isKeeper ? `<button class="btn btn-sm btn-primary" onclick="App.openCampaignHub('${camp.id}', 'combats'); App.startNewCombatDraft();">⚔ Criar Combate</button>` : ""}
+            ${isKeeper ? `<button class="btn btn-sm btn-outline" onclick="App.openCampaignHub('${camp.id}', 'shield')">🛡️ Escudo do Guardião</button>` : ""}
+          </div>
+        </div>
+
+        <div class="finance-box" style="margin-bottom:1rem;">
+          <span class="monster-cat">${this.escapeHtml(camp.era)} • Guardião: ${this.escapeHtml(camp.keeperEmail || "—")}</span>
+          <h2 style="font-size:1.6rem; margin-top:0.2rem;">${this.escapeHtml(camp.title)}</h2>
+          ${camp.description ? `<p style="margin-top:0.4rem; font-size:0.95rem;">${this.escapeHtml(camp.description)}</p>` : ""}
+        </div>
+
+        <div class="sheet-tabs" style="margin-bottom:1rem;">
+          <button class="stab ${tab === "agents" ? "active" : ""}" onclick="App.switchCampaignTab('agents')">Investigadores (${(camp.roster || []).length})</button>
+          <button class="stab ${tab === "players" ? "active" : ""}" onclick="App.switchCampaignTab('players')">Jogadores (${(camp.memberUids || []).length})</button>
+          <button class="stab ${tab === "combats" ? "active" : ""}" onclick="App.switchCampaignTab('combats')">Combates (${(camp.combats || []).length})</button>
+          <button class="stab ${tab === "shield" ? "active" : ""}" onclick="App.switchCampaignTab('shield')">Escudo &amp; Pistas</button>
+        </div>
+
+        <div id="camp-hub-body"></div>
+      </div>
+    `;
+
+    container.innerHTML = headerBar;
+    const bodyEl = document.getElementById("camp-hub-body");
+
+    if (tab === "agents") {
+      this.renderCampaignAgentsTab(camp, isKeeper, myUid, bodyEl);
+    } else if (tab === "players") {
+      this.renderCampaignPlayersTab(camp, isKeeper, myUid, bodyEl);
+    } else if (tab === "combats") {
+      this.renderCampaignCombatsTab(camp, isKeeper, bodyEl);
+    } else if (tab === "shield") {
+      this.renderCampaignShieldTab(camp, isKeeper, bodyEl);
+    }
+  },
+
+  renderCampaignAgentsTab(camp, isKeeper, myUid, bodyEl) {
+    const roster = camp.roster || [];
+    const hideFromPlayers = !!camp.hideAgentsFromPlayers;
+
+    const topControls = isKeeper ? `
+      <div class="skills-filter-bar" style="justify-content:space-between; margin-bottom:1rem;">
+        <div class="btn-group">
+          <button class="btn btn-sm btn-primary" onclick="App.openKeeperAddLocalInvestigatorModal('${camp.id}')">+ Vincular Ficha Local do Guardião</button>
+        </div>
+        <label style="display:flex; align-items:center; gap:0.4rem;">
+          <input type="checkbox" ${hideFromPlayers ? "checked" : ""} onchange="App.toggleCampaignSetting('${camp.id}', 'hideAgentsFromPlayers', this.checked)">
+          Ocultar fichas dos outros jogadores
+        </label>
+      </div>
+    ` : `
+      <div style="margin-bottom:1rem;">
+        <button class="btn btn-sm btn-primary" onclick="App.openJoinCampaignModal(App.state.campaigns.find(c => c.id === '${camp.id}'))">Vincular / Trocar Meu Investigador</button>
+      </div>
+    `;
+
+    if (!roster.length) {
+      bodyEl.innerHTML = `${topControls}<div class="empty-state"><h3>Ainda não há investigadores nesta campanha!</h3><p>Use <strong>Convidar Jogadores</strong> para enviar o link da mesa ou vincule um investigador.</p></div>`;
+      return;
+    }
+
+    const visibleRoster = isKeeper || !hideFromPlayers
+      ? roster
+      : roster.filter(r => r.ownerUid === myUid);
+
+    bodyEl.innerHTML = `
+      ${topControls}
+      <div class="cards-grid">
+        ${visibleRoster.map(r => {
+          const s = r.snapshot || {};
+          const attrs = s.attrs || { FOR: 50, CON: 50, TAM: 50, DES: 50, INT: 50, POD: 50 };
+          const hpMax = this.calcMaxHP(s);
+          const hpCur = s.hpCurrent ?? hpMax;
+          const sanMax = Math.max(0, 99 - (s.skills?.["Mythos de Cthulhu"]?.value || 0));
+          const sanCur = s.sanCurrent ?? attrs.POD;
+          const mpMax = this.fifth(attrs.POD);
+          const mpCur = s.mpCurrent ?? mpMax;
+          const dodgeVal = s.skills?.["Esquivar"]?.value ?? this.half(attrs.DES);
+          const occ = COC_DATA.occupations.find(o => o.id === s.occupationId);
+
+          const hpPct = hpMax > 0 ? Math.min(100, Math.max(0, Math.round((hpCur / hpMax) * 100))) : 0;
+          const sanPct = sanMax > 0 ? Math.min(100, Math.max(0, Math.round((sanCur / sanMax) * 100))) : 0;
+          const mpPct = mpMax > 0 ? Math.min(100, Math.max(0, Math.round((mpCur / mpMax) * 100))) : 0;
+
+          return `
+            <article class="dossier-card camp-agent-card">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:start;">
+                  <div>
+                    <h3 style="margin-bottom:0.15rem;">${this.escapeHtml(s.name || "Investigador")}</h3>
+                    <small class="hint">${occ ? occ.name : "Investigador"} • ${this.escapeHtml(r.ownerEmail || "")}</small>
+                  </div>
+                  ${isKeeper ? `<button class="btn btn-sm btn-danger" title="Remover da mesa" onclick="App.removeRosterEntry('${camp.id}', '${r.investigatorId}')">&times;</button>` : ""}
+                </div>
+
+                <div class="camp-mini-attrs">
+                  <div><span>FOR</span><strong>${attrs.FOR}</strong></div>
+                  <div><span>DES</span><strong>${attrs.DES}</strong></div>
+                  <div><span>INT</span><strong>${attrs.INT}</strong></div>
+                  <div><span>CON</span><strong>${attrs.CON}</strong></div>
+                  <div><span>POD</span><strong>${attrs.POD}</strong></div>
+                </div>
+
+                <div class="camp-bars">
+                  <div class="camp-bar-row">
+                    <span>VIDA (PV)</span>
+                    <div class="camp-bar-track"><div class="camp-bar-fill hp" style="width:${hpPct}%"></div><em>${hpCur} / ${hpMax}</em></div>
+                  </div>
+                  <div class="camp-bar-row">
+                    <span>SANIDADE</span>
+                    <div class="camp-bar-track"><div class="camp-bar-fill san" style="width:${sanPct}%"></div><em>${sanCur} / ${sanMax}</em></div>
+                  </div>
+                  <div class="camp-bar-row">
+                    <span>MAGIA (PM)</span>
+                    <div class="camp-bar-track"><div class="camp-bar-fill mp" style="width:${mpPct}%"></div><em>${mpCur} / ${mpMax}</em></div>
+                  </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-top:0.5rem;">
+                  <span><strong>SORTE:</strong> ${s.luck ?? 50}</span>
+                  <span><strong>MOV:</strong> ${s.mov ?? 8}</span>
+                  <span><strong>ESQUIVA:</strong> ${dodgeVal}%</span>
+                </div>
+              </div>
+
+              <div class="btn-group" style="justify-content:flex-end;">
+                ${(isKeeper || r.ownerUid === myUid) ? `<button class="btn btn-sm btn-outline" onclick="App.inspectRosterSheet('${camp.id}', '${r.investigatorId}')">Ver Ficha</button>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  },
+
+  openKeeperAddLocalInvestigatorModal(campId) {
+    if (!this.state.investigators.length) {
+      alert("Você ainda não possui fichas criadas na sua Biblioteca de Investigadores.");
+      return;
+    }
+    const html = `
+      <p class="hint" style="margin-bottom:0.75rem;">Adicione um investigador ou aliado/PNJ criado na sua conta diretamente à mesa:</p>
+      <div style="display:flex; flex-direction:column; gap:0.45rem;">
+        ${this.state.investigators.map(inv => `
+          <div class="skill-row">
+            <div>
+              <strong>${this.escapeHtml(inv.name)}</strong> <small class="hint">(${this.getModeLabel(inv.mode)})</small>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="App.keeperAttachInvestigator('${campId}', '${inv.id}')">Vincular</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    this.openModal("Vincular Investigador à Campanha", html);
+  },
+
+  async keeperAttachInvestigator(campId, invId) {
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    const inv = this.state.investigators.find(i => i.id === invId);
+    if (!camp || !inv) return;
+    camp.roster = camp.roster || [];
+    const idx = camp.roster.findIndex(r => r.investigatorId === inv.id);
+    const entry = {
+      ownerUid: this.state.user ? this.state.user.uid : "local",
+      ownerEmail: this.state.user ? this.state.user.email : "Guardião",
+      investigatorId: inv.id,
+      snapshot: JSON.parse(JSON.stringify(inv))
+    };
+    if (idx >= 0) camp.roster[idx] = entry;
+    else camp.roster.push(entry);
+
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.closeModal();
+    this.renderCampaignHub();
+  },
+
+  async removeRosterEntry(campId, invId) {
+    if (!confirm("Remover este investigador da campanha?")) return;
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    if (!camp) return;
+    camp.roster = (camp.roster || []).filter(r => r.investigatorId !== invId);
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  async toggleCampaignSetting(campId, key, val) {
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    if (!camp) return;
+    camp[key] = val;
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  renderCampaignPlayersTab(camp, isKeeper, myUid, bodyEl) {
+    const roster = camp.roster || [];
+    const members = camp.memberUids || [];
+
+    bodyEl.innerHTML = `
+      <div class="finance-box" style="margin-bottom:1rem;">
+        <div class="section-subbar" style="margin-bottom:0.4rem;">
+          <h4>Link de Convite da Mesa</h4>
+          <button class="btn btn-sm btn-secondary" onclick="App.copyInviteLink('${camp.id}')">🔗 Copiar Link</button>
+        </div>
+        <input type="text" readonly value="${this.escapeAttr(this.getCampaignInviteLink(camp.id))}" style="width:100%; font-family:monospace; font-size:0.85rem;">
+      </div>
+
+      <div class="cards-grid">
+        <div class="derived-card">
+          <span class="monster-cat">Guardião do Conhecimento Arcano</span>
+          <h4>${this.escapeHtml(camp.keeperEmail || "Guardião")}</h4>
+        </div>
+        ${members.filter(uid => uid !== camp.keeperUid).map(uid => {
+          const playerChars = roster.filter(r => r.ownerUid === uid);
+          const email = playerChars[0]?.ownerEmail || `Jogador (${uid.slice(0, 6)}...)`;
+          return `
+            <div class="derived-card">
+              <span class="monster-cat">Jogador Conectado</span>
+              <h4>${this.escapeHtml(email)}</h4>
+              <p class="hint">Investigador(es): ${playerChars.length ? playerChars.map(c => this.escapeHtml(c.snapshot?.name || "—")).join(", ") : "Nenhum vinculado ainda"}</p>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  },
+
+  /* ==================== COMBATES & RASTREADOR DE INICIATIVA ==================== */
+  startNewCombatDraft() {
+    const camp = this.state.campaigns.find(c => c.id === this.state.activeCampaignId);
+    if (!camp) return;
+
+    const initialCombatants = (camp.roster || []).map(r => {
+      const s = r.snapshot || {};
+      const hpMax = this.calcMaxHP(s);
+      return {
+        uid: "pc_" + (r.investigatorId || Math.random().toString(36).slice(2, 7)),
+        type: "pc",
+        name: s.name || "Investigador",
+        init: Number(s.attrs?.DES) || 50,
+        hpCur: s.hpCurrent ?? hpMax,
+        hpMax,
+        sanCur: s.sanCurrent ?? (s.attrs?.POD || 50),
+        mpCur: s.mpCurrent ?? this.fifth(s.attrs?.POD || 50),
+        attacks: (s.weapons || []).map(w => `${w.name} (${w.damage})`).join("; ") || "Desarmado (1D3+DX)"
+      };
+    });
+
+    this.state.combatDraft = {
+      id: "cmb_" + Date.now(),
+      name: "Novo Combate",
+      round: 1,
+      turnIndex: 0,
+      selectedMonsterCat: "all",
+      monsterSearch: "",
+      combatants: initialCombatants
+    };
+    this.renderCampaignHub();
+  },
+
+  addMonsterToCombatDraft(monsterIdx) {
+    if (!this.state.combatDraft) return;
+    const all = [...COC_DATA.bestiary, ...this.state.customMonsters];
+    const m = all[monsterIdx];
+    if (!m) return;
+
+    const sameCount = this.state.combatDraft.combatants.filter(c => c.baseName === m.name).length;
+    const label = sameCount > 0 ? `${m.name} #${sameCount + 1}` : m.name;
+
+    this.state.combatDraft.combatants.push({
+      uid: "npc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      type: "npc",
+      baseName: m.name,
+      name: label,
+      init: Number(m.DES) || 50,
+      hpCur: Number(m.HP) || 10,
+      hpMax: Number(m.HP) || 10,
+      sanCur: 0,
+      mpCur: Number(m.MP) || 0,
+      sanLoss: m.sanLoss || "0 / 1D6",
+      armor: m.armor || "Nenhuma",
+      attacks: m.attacks || "—"
+    });
+    this.renderCampaignHub();
+  },
+
+  removeFromCombatDraft(uid) {
+    if (!this.state.combatDraft) return;
+    this.state.combatDraft.combatants = this.state.combatDraft.combatants.filter(c => c.uid !== uid);
+    this.renderCampaignHub();
+  },
+
+  async saveCombatDraft() {
+    const camp = this.state.campaigns.find(c => c.id === this.state.activeCampaignId);
+    const draft = this.state.combatDraft;
+    if (!camp || !draft) return;
+
+    draft.combatants.sort((a, b) => (Number(b.init) || 0) - (Number(a.init) || 0));
+    camp.combats = camp.combats || [];
+    camp.combats.unshift({
+      id: draft.id,
+      name: draft.name.trim() || "Combate",
+      round: 1,
+      turnIndex: 0,
+      combatants: draft.combatants
+    });
+
+    this.state.activeCombatId = draft.id;
+    this.state.combatDraft = null;
+
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  renderCampaignCombatsTab(camp, isKeeper, bodyEl) {
+    if (this.state.combatDraft) {
+      const d = this.state.combatDraft;
+      const allMonsters = [...COC_DATA.bestiary, ...this.state.customMonsters].map((m, idx) => ({ ...m, idx }));
+      const filtered = allMonsters.filter(m => {
+        if (d.selectedMonsterCat !== "all" && m.category !== d.selectedMonsterCat) return false;
+        if (d.monsterSearch && !m.name.toLowerCase().includes(d.monsterSearch.toLowerCase())) return false;
+        return true;
+      });
+
+      const cats = ["all", "Monstros do Mythos", "Divindades do Mythos", "Horrores Tradicionais", "Feras", "Customizada"];
+
+      bodyEl.innerHTML = `
+        <div class="finance-box" style="margin-bottom:1rem;">
+          <div class="section-subbar" style="margin-bottom:0.5rem;">
+            <label style="flex:1; max-width:420px; font-weight:700;">Nome do Combate*
+              <input type="text" value="${this.escapeAttr(d.name)}" oninput="App.state.combatDraft.name=this.value">
+            </label>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline" onclick="App.state.combatDraft=null; App.renderCampaignHub();">Sair sem salvar</button>
+              <button class="btn btn-sm btn-primary" onclick="App.saveCombatDraft()">Salvar &amp; Iniciar Combate</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <h4>Lista de Ameaças (Bestiário)</h4>
+            <div class="filter-bar" style="margin:0.5rem 0;">
+              <input type="text" placeholder="Buscar ameaça..." value="${this.escapeAttr(d.monsterSearch)}" oninput="App.state.combatDraft.monsterSearch=this.value; App.renderCampaignHub();" style="flex:1;">
+              <select onchange="App.state.combatDraft.selectedMonsterCat=this.value; App.renderCampaignHub();">
+                ${cats.map(c => `<option value="${c}" ${d.selectedMonsterCat === c ? "selected" : ""}>${c === "all" ? "Todas as Categorias" : c}</option>`).join("")}
+              </select>
+            </div>
+            <div style="max-height:380px; overflow-y:auto; display:flex; flex-direction:column; gap:0.4rem;">
+              ${filtered.map(m => `
+                <div class="skill-row">
+                  <div>
+                    <strong>${this.escapeHtml(m.name)}</strong> <small class="hint">[${this.escapeHtml(m.category)}]</small><br>
+                    <small>PV: ${m.HP} • DES: ${m.DES} • SAN: ${this.escapeHtml(m.sanLoss)}</small>
+                  </div>
+                  <button class="btn btn-sm btn-secondary" onclick="App.addMonsterToCombatDraft(${m.idx})">+ Adicionar</button>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div>
+            <h4>Participantes Selecionados (${d.combatants.length})</h4>
+            <p class="hint" style="margin-bottom:0.5rem;">Iniciativa padrão = DES (+50 se arma de fogo já sacada / Saque Rápido).</p>
+            <div style="display:flex; flex-direction:column; gap:0.4rem;">
+              ${d.combatants.map(c => `
+                <div class="skill-row">
+                  <div>
+                    <strong>${this.escapeHtml(c.name)}</strong> <small class="hint">(${c.type === "pc" ? "Investigador" : "Ameaça"})</small><br>
+                    <small>PV: ${c.hpCur}/${c.hpMax} • Iniciativa (DES): ${c.init}</small>
+                  </div>
+                  <button class="btn btn-sm btn-danger" onclick="App.removeFromCombatDraft('${c.uid}')">&times;</button>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const combats = camp.combats || [];
+    if (this.state.activeCombatId) {
+      const cmb = combats.find(x => x.id === this.state.activeCombatId);
+      if (cmb) {
+        const list = cmb.combatants || [];
+        const current = list[cmb.turnIndex] || list[0];
+
+        bodyEl.innerHTML = `
+          <div class="section-subbar" style="margin-bottom:0.85rem;">
+            <div>
+              <h3>⚔ ${this.escapeHtml(cmb.name)}</h3>
+              <small class="hint">Rodada Atual: <strong>${cmb.round || 1}</strong></small>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline" onclick="App.stepCombatTurn('${camp.id}', '${cmb.id}', -1)">← Voltar Turno</button>
+              <button class="btn btn-sm btn-primary" onclick="App.stepCombatTurn('${camp.id}', '${cmb.id}', 1)">Próximo Turno →</button>
+              <button class="btn btn-sm btn-outline" onclick="App.state.activeCombatId=null; App.renderCampaignHub();">Lista de Combates</button>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div>
+              <h4>Ordem de Iniciativa (DES)</h4>
+              <div style="display:flex; flex-direction:column; gap:0.45rem; margin-top:0.5rem;">
+                ${list.map((c, idx) => {
+                  const isTurn = idx === cmb.turnIndex;
+                  return `
+                    <div class="skill-row" style="${isTurn ? "border:2px solid var(--accent-gold); background:rgba(184,134,11,0.1);" : ""}">
+                      <div>
+                        <strong>${isTurn ? "▶ " : ""}${this.escapeHtml(c.name)}</strong><br>
+                        <small>
+                          <span style="color:var(--accent-crimson); font-weight:700;">PV ${c.hpCur}/${c.hpMax}</span>
+                          ${c.type === "pc" ? ` • <span style="color:var(--accent-arkham); font-weight:700;">SAN ${c.sanCur}</span>` : ""}
+                          • PM ${c.mpCur}
+                        </small>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:0.35rem;">
+                        <strong style="font-size:1.1rem;" title="Iniciativa">${c.init}</strong>
+                        ${isKeeper ? `
+                          <button class="btn btn-sm btn-outline" title="-1 PV" onclick="App.adjustCombatantHp('${camp.id}', '${cmb.id}', '${c.uid}', -1)">-1</button>
+                          <button class="btn btn-sm btn-outline" title="+1 PV" onclick="App.adjustCombatantHp('${camp.id}', '${cmb.id}', '${c.uid}', 1)">+1</button>
+                        ` : ""}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="derived-card">
+              <h4>Turno Atual</h4>
+              ${current ? `
+                <h3 style="margin-top:0.4rem;">${this.escapeHtml(current.name)}</h3>
+                <p class="monster-cat">${current.type === "pc" ? "Investigador" : "Ameaça / PNJ"} • Iniciativa ${current.init}</p>
+                <p style="margin-top:0.5rem;"><strong>PV:</strong> ${current.hpCur} / ${current.hpMax} &bull; <strong>PM:</strong> ${current.mpCur}</p>
+                ${current.armor ? `<p><strong>Armadura:</strong> ${this.escapeHtml(current.armor)}</p>` : ""}
+                ${current.sanLoss ? `<p><strong>Perda de SAN:</strong> ${this.escapeHtml(current.sanLoss)}</p>` : ""}
+                <p style="margin-top:0.5rem;"><strong>Ataques / Armas:</strong><br>${this.escapeHtml(current.attacks || "—")}</p>
+              ` : `<p class="hint">Nenhum combatente neste encontro.</p>`}
+            </div>
+          </div>
+        `;
+        return;
+      }
+    }
+
+    bodyEl.innerHTML = `
+      ${isKeeper ? `<div style="margin-bottom:1rem;"><button class="btn btn-sm btn-primary" onclick="App.startNewCombatDraft()">+ Criar Novo Combate</button></div>` : ""}
+      ${combats.length ? `<div class="cards-grid">${combats.map(cmb => `
+        <article class="dossier-card">
+          <div>
+            <span class="monster-cat">Rodada ${cmb.round || 1} • ${(cmb.combatants || []).length} combatente(s)</span>
+            <h3>${this.escapeHtml(cmb.name)}</h3>
+            <p class="hint">${(cmb.combatants || []).map(c => this.escapeHtml(c.name)).join(", ")}</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-primary" onclick="App.state.activeCombatId='${cmb.id}'; App.renderCampaignHub();">Abrir Combate</button>
+            ${isKeeper ? `<button class="btn btn-sm btn-danger" onclick="App.deleteCombat('${camp.id}', '${cmb.id}')">Encerrar</button>` : ""}
+          </div>
+        </article>
+      `).join("")}</div>` : `<div class="empty-state"><h3>Nenhum Combate Registrado</h3><p>Clique em <strong>+ Criar Novo Combate</strong> para montar uma ordem de iniciativa com investigadores e criaturas do Bestiário.</p></div>`}
+    `;
+  },
+
+  async stepCombatTurn(campId, combatId, delta) {
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    const cmb = camp?.combats?.find(x => x.id === combatId);
+    if (!cmb || !cmb.combatants?.length) return;
+
+    const len = cmb.combatants.length;
+    let nextIdx = (cmb.turnIndex || 0) + delta;
+    if (nextIdx >= len) {
+      nextIdx = 0;
+      cmb.round = (cmb.round || 1) + 1;
+    } else if (nextIdx < 0) {
+      nextIdx = len - 1;
+      cmb.round = Math.max(1, (cmb.round || 1) - 1);
+    }
+    cmb.turnIndex = nextIdx;
+
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  async adjustCombatantHp(campId, combatId, uid, delta) {
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    const cmb = camp?.combats?.find(x => x.id === combatId);
+    const target = cmb?.combatants?.find(c => c.uid === uid);
+    if (!target) return;
+
+    target.hpCur = Math.max(0, (Number(target.hpCur) || 0) + delta);
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  async deleteCombat(campId, combatId) {
+    if (!confirm("Encerrar e remover este combate?")) return;
+    const camp = this.state.campaigns.find(c => c.id === campId);
+    if (!camp) return;
+    camp.combats = (camp.combats || []).filter(x => x.id !== combatId);
+    this.state.activeCombatId = null;
+    if (window.FirebaseService && this.state.user) await window.FirebaseService.saveCampaign(camp);
+    else this.saveState();
+    this.renderCampaignHub();
+  },
+
+  renderCampaignShieldTab(camp, isKeeper, bodyEl) {
+    const idx = this.state.campaigns.findIndex(c => c.id === camp.id);
+    const isPrivate = !!camp.keeperScreenPrivate;
+
+    bodyEl.innerHTML = `
+      <div class="two-col">
+        <div class="derived-card">
+          <h4>Diário &amp; Pistas da Investigação (Visível à Mesa)</h4>
+          <textarea rows="8" style="width:100%; margin-top:0.5rem;" ${!isKeeper ? "readonly" : ""} oninput="App.updateCampaignField(${idx}, 'clues', this.value)">${this.escapeHtml(camp.clues || "")}</textarea>
+        </div>
+
+        <div class="derived-card" style="border-left:4px solid var(--accent-crimson);">
+          <h4>🛡️ Escudo do Guardião (Notas Secretas)</h4>
+          ${isKeeper ? `
+            <p class="hint" style="margin-bottom:0.4rem;">Status do Escudo Privado: <strong>${isPrivate ? "LIGADO (oculto dos jogadores)" : "DESLIGADO"}</strong></p>
+            <textarea rows="8" style="width:100%;" placeholder="Segredos dos cultistas, perdas de Sanidade previstas, gatilhos de cena..." oninput="App.updateCampaignField(${idx}, 'keeperSecretNotes', this.value)">${this.escapeHtml(camp.keeperSecretNotes || "")}</textarea>
+          ` : (isPrivate ? `<p class="hint" style="margin-top:0.75rem;">O Escudo do Guardião está ativo. Apenas o Guardião pode visualizar estas anotações.</p>` : `<p style="margin-top:0.5rem; white-space:pre-wrap;">${this.escapeHtml(camp.keeperSecretNotes || "Nenhuma anotação secreta.")}</p>`)}
+        </div>
+      </div>
+    `;
   },
 
   inspectRosterSheet(campId, invId) {
