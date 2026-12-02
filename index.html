@@ -291,6 +291,17 @@
               <textarea id="f-notes" rows="8" placeholder="Anotações de investigação e contatos..." oninput="App.updateSheetField('notes', this.value)"></textarea>
             </div>
           </div>
+
+          <div style="margin-top:1.5rem;">
+            <div class="section-subbar">
+              <div>
+                <h4>Montarias &amp; Veículos (Perseguições &amp; Fronteira)</h4>
+                <small class="hint">Acompanhe PV, MOV, Corpo, blindagem e testes de Cavalgar / Conduzir Carroça.</small>
+              </div>
+              <button class="btn btn-sm btn-primary no-print" onclick="App.openMountVehiclePicker()">+ Adicionar Montaria / Veículo</button>
+            </div>
+            <div id="mounts-vehicles-list" class="cards-grid"></div>
+          </div>
         </div>
       </div>
     </section>
