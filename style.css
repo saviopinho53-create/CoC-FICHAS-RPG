@@ -643,7 +643,7 @@ textarea:focus {
 
 .skills-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 0.45rem;
 }
 
@@ -726,6 +726,10 @@ textarea:focus {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
+}
+
+.weapons-table-wrap {
+  overflow-x: auto;
 }
 
 .weapons-table,
@@ -902,7 +906,7 @@ textarea:focus {
   background: var(--bg-paper);
   border: 2px solid var(--accent-gold);
   border-radius: 6px;
-  max-width: 660px;
+  max-width: 680px;
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
@@ -924,6 +928,167 @@ textarea:focus {
   font-size: 1.6rem;
   cursor: pointer;
   color: var(--accent-crimson);
+}
+
+/* CRIADOR DE FEITIÇOS & CAMPANHAS */
+.spell-form-grid,
+.camp-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.spell-form-grid label,
+.camp-form-grid > label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--accent-arkham);
+}
+
+.spell-form-grid input,
+.spell-form-grid select,
+.spell-form-grid textarea,
+.camp-form-grid input,
+.camp-form-grid select,
+.camp-form-grid textarea {
+  width: 100%;
+  font-weight: 400;
+}
+
+.spell-form-row {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.spell-form-2col {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.spell-form-3col {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+}
+
+.toggle-pill-group {
+  display: inline-flex;
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.toggle-pill {
+  cursor: pointer;
+  margin: 0;
+}
+
+.toggle-pill input {
+  display: none;
+}
+
+.toggle-pill span {
+  display: block;
+  font-family: 'Cinzel', serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.42rem 0.95rem;
+  color: var(--ink-primary);
+  transition: all 0.15s ease;
+}
+
+.toggle-pill input:checked + span {
+  background: var(--accent-arkham);
+  color: #fff;
+}
+
+.camp-agent-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 4px solid var(--accent-arkham);
+}
+
+.camp-mini-attrs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.3rem;
+  margin: 0.65rem 0;
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-ink);
+  border-radius: 4px;
+  padding: 0.35rem 0.25rem;
+}
+
+.camp-mini-attrs span {
+  display: block;
+  font-family: 'Cinzel', serif;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.camp-mini-attrs strong {
+  font-size: 0.95rem;
+  color: var(--ink-primary);
+}
+
+.camp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.camp-bar-row span {
+  display: block;
+  font-family: 'Cinzel', serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 0.12rem;
+}
+
+.camp-bar-track {
+  position: relative;
+  height: 20px;
+  background: #27231d;
+  border: 1px solid var(--border-dark);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.camp-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  transition: width 0.25s ease;
+}
+
+.camp-bar-fill.hp {
+  background: var(--accent-crimson);
+}
+
+.camp-bar-fill.san {
+  background: #2d5a4c;
+}
+
+.camp-bar-fill.mp {
+  background: var(--accent-gold);
+}
+
+.camp-bar-track em {
+  position: relative;
+  z-index: 1;
+  font-style: normal;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.76rem;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
 /* PRINT */
