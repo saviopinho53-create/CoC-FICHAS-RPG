@@ -196,7 +196,6 @@ const App = {
     let mov = 8;
     if (desVal < tamVal && forVal < tamVal) mov = 7;
     else if (forVal > tamVal && desVal > tamVal) mov = 9;
-    // Pulp Cthulhu não aplica penalidades de idade
     if (mode !== "pulp") {
       const a = Number(age) || 25;
       if (a >= 80) mov -= 5;
@@ -236,7 +235,6 @@ const App = {
   calcFinances(nc, era) {
     const val = Number(nc) || 0;
     if (era === "1870") {
-      // Tabela Down Darker Trails (1870, pág. 15)
       if (val <= 0) return { tier: "Pobretão", spending: "$0,25", cash: "$0,25", assets: "Nenhum" };
       if (val <= 9) return { tier: "Pobre", spending: "$1", cash: `$${(val * 0.5).toFixed(2).replace(".", ",")}`, assets: `$${val * 5}` };
       if (val <= 49) return { tier: "Médio", spending: "$5", cash: `$${val * 1}`, assets: `$${(val * 25).toLocaleString("pt-BR")}` };
@@ -252,7 +250,6 @@ const App = {
       if (val <= 98) return { tier: "Rico", spending: "$5.000", cash: `$${(val * 400).toLocaleString("pt-BR")}`, assets: `$${(val * 40000).toLocaleString("pt-BR")}` };
       return { tier: "Ricaço", spending: "$100.000", cash: "$1 milhão", assets: "$100 milhões+" };
     }
-    // 1920 / 1930
     if (val <= 0) return { tier: "Pobretão", spending: "$0,50", cash: "$0,50", assets: "Nenhum" };
     if (val <= 9) return { tier: "Pobre", spending: "$2", cash: `$${val * 1}`, assets: `$${val * 10}` };
     if (val <= 49) return { tier: "Médio", spending: "$10", cash: `$${val * 2}`, assets: `$${(val * 50).toLocaleString("pt-BR")}` };
@@ -271,7 +268,6 @@ const App = {
   buildSkillsMapForMode(mode, attrs, usePulpTalents = false) {
     const skills = {};
     COC_DATA.baseSkills.forEach(s => {
-      // Filtrar perícias exclusivas de outros modos
       if (s.ddt && mode !== "ddt") return;
       if (s.pulpPsychic && mode !== "pulp" && !usePulpTalents) return;
 
@@ -948,7 +944,6 @@ const App = {
     if (!w.name.trim()) w.name = "Investigador Sem Nome";
     if (!w.age || w.age < 15) w.age = 25;
 
-    // Se pegou talento Saber dos Mythos (Pulp), começa com 10% em Mythos de Cthulhu
     if ((w.talents || []).includes("mythos_knowledge") && w.skills["Mythos de Cthulhu"]) {
       w.skills["Mythos de Cthulhu"].base = Math.max(w.skills["Mythos de Cthulhu"].base, 10);
     }
@@ -1209,7 +1204,6 @@ const App = {
       `;
     }).join("");
 
-    // Se possuir talentos Pulp/Velho Oeste, exibe logo abaixo dos atributos
     const talents = (inv.talents || []).map(tid => COC_DATA.pulpTalents.find(t => t.id === tid)).filter(Boolean);
     const talentsBlock = talents.length ? `
       <div class="finance-box" style="margin-bottom:1.15rem; border-left:4px solid var(--accent-gold);">
@@ -1386,7 +1380,7 @@ const App = {
     this.saveState();
   },
 
-  /* ==================== ARMAS & COMBATE ==================== */
+  /* ==================== ARMAS & COMBATE (CATÁLOGO OFICIAL) ==================== */
   renderWeapons() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
@@ -1405,9 +1399,9 @@ const App = {
                 <td><input type="text" value="${this.escapeAttr(w.name)}" oninput="App.updateWeapon(${idx}, 'name', this.value)"></td>
                 <td><input type="text" value="${this.escapeAttr(w.skill)}" oninput="App.updateWeapon(${idx}, 'skill', this.value)"></td>
                 <td><strong>${skVal}%</strong> (${this.half(skVal)}/${this.fifth(skVal)})</td>
-                <td><input type="text" style="width:85px" value="${this.escapeAttr(w.damage)}" oninput="App.updateWeapon(${idx}, 'damage', this.value)"></td>
+                <td><input type="text" style="width:95px" value="${this.escapeAttr(w.damage)}" oninput="App.updateWeapon(${idx}, 'damage', this.value)"></td>
                 <td><input type="text" style="width:75px" value="${this.escapeAttr(w.range)}" oninput="App.updateWeapon(${idx}, 'range', this.value)"></td>
-                <td><input type="text" style="width:55px" value="${this.escapeAttr(w.attacks)}" oninput="App.updateWeapon(${idx}, 'attacks', this.value)"></td>
+                <td><input type="text" style="width:65px" value="${this.escapeAttr(w.attacks)}" oninput="App.updateWeapon(${idx}, 'attacks', this.value)"></td>
                 <td><input type="text" style="width:65px" value="${this.escapeAttr(w.ammo)}" oninput="App.updateWeapon(${idx}, 'ammo', this.value)"></td>
                 <td><input type="text" style="width:55px" value="${this.escapeAttr(w.malf)}" oninput="App.updateWeapon(${idx}, 'malf', this.value)"></td>
                 <td class="no-print"><button class="btn btn-sm btn-danger" onclick="App.removeWeapon(${idx})">&times;</button></td>
@@ -1422,12 +1416,74 @@ const App = {
   addWeapon() {
     const inv = this.getCurrentInvestigator();
     if (!inv) return;
-    const defaultWeapon = inv.mode === "ddt"
-      ? { name: "Colt Peacemaker .45", skill: "Armas de Fogo (Pistolas)", damage: "1D10+2", range: "15m", attacks: "1 (3)", ammo: "6", malf: "99" }
-      : { name: "Revólver .38", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1 (3)", ammo: "6", malf: "100" };
-    inv.weapons.push(defaultWeapon);
+    const defaultEra = inv.era === "1870" ? "1870" : (inv.era === "modern" ? "modern" : "1920");
+    const html = `
+      <div class="filter-bar" style="margin-bottom:0.75rem;">
+        <input type="text" id="wcat-search" placeholder="Buscar arma (ex: Colt, Winchester, Thompson)..." oninput="App.filterWeaponCatalog()" style="flex:1; min-width:200px;">
+        <select id="wcat-era" onchange="App.filterWeaponCatalog()">
+          <option value="all">Todas as Eras</option>
+          <option value="1870" ${defaultEra === "1870" ? "selected" : ""}>Velho Oeste (1870s)</option>
+          <option value="1920" ${defaultEra === "1920" ? "selected" : ""}>Anos 1920 / 1930 Pulp</option>
+          <option value="modern" ${defaultEra === "modern" ? "selected" : ""}>Era Moderna</option>
+        </select>
+        <button class="btn btn-sm btn-outline" onclick="App.addBlankCustomWeapon()">+ Arma em Branco</button>
+      </div>
+      <div id="wcat-list" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+    `;
+    this.openModal("Catálogo de Armas (7ª Edição • Pulp • Velho Oeste)", html);
+    this.filterWeaponCatalog();
+  },
+
+  filterWeaponCatalog() {
+    const q = (document.getElementById("wcat-search")?.value || "").toLowerCase();
+    const era = document.getElementById("wcat-era")?.value || "all";
+    const listEl = document.getElementById("wcat-list");
+    if (!listEl) return;
+
+    const items = (COC_DATA.weaponsCatalog || []).map((w, idx) => ({ ...w, idx })).filter(w => {
+      if (era !== "all" && w.era !== era) return false;
+      if (q && !w.name.toLowerCase().includes(q) && !w.category.toLowerCase().includes(q) && !w.skill.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    listEl.innerHTML = items.length ? items.map(w => `
+      <div class="skill-row" style="align-items:center;">
+        <div style="flex:1; min-width:0;">
+          <strong>${this.escapeHtml(w.name)}</strong> <small class="hint">[${this.escapeHtml(w.category)}]</small>
+          <div style="font-size:0.82rem; color:var(--ink-muted);">
+            Perícia: ${this.escapeHtml(w.skill)} • Dano: <strong>${this.escapeHtml(w.damage)}</strong> • Alcance: ${this.escapeHtml(w.range)} • Atq: ${this.escapeHtml(w.attacks)} • Mun: ${this.escapeHtml(w.ammo)} • Defeito: ${this.escapeHtml(w.malf)} • Preço: ${this.escapeHtml(w.cost)}
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="App.equipCatalogWeapon(${w.idx})">Equipar</button>
+      </div>
+    `).join("") : `<p class="hint">Nenhuma arma encontrada para este filtro.</p>`;
+  },
+
+  equipCatalogWeapon(catalogIdx) {
+    const inv = this.getCurrentInvestigator();
+    const item = COC_DATA.weaponsCatalog[catalogIdx];
+    if (!inv || !item) return;
+    inv.weapons.push({
+      name: item.name,
+      skill: item.skill,
+      damage: item.damage,
+      range: item.range,
+      attacks: item.attacks,
+      ammo: item.ammo,
+      malf: item.malf
+    });
     this.renderWeapons();
     this.saveState();
+    this.closeModal();
+  },
+
+  addBlankCustomWeapon() {
+    const inv = this.getCurrentInvestigator();
+    if (!inv) return;
+    inv.weapons.push({ name: "Nova Arma", skill: "Armas de Fogo (Pistolas)", damage: "1D10", range: "15m", attacks: "1", ammo: "6", malf: "100" });
+    this.renderWeapons();
+    this.saveState();
+    this.closeModal();
   },
 
   updateWeapon(idx, key, val) {
@@ -1751,7 +1807,7 @@ const App = {
           <label>POD <input type="text" inputmode="numeric" id="cm-pod" value="60"></label>
           <label>PV <input type="text" inputmode="numeric" id="cm-hp" value="15"></label>
           <label>PM <input type="text" inputmode="numeric" id="cm-mp" value="12"></label>
-          <label>MOV <input type="text" id="cm-mov" value="8"></label>
+          <label>MOV <input type="text" inputmode="numeric" id="cm-mov" value="8"></label>
         </div>
         <label>Ataques <input type="text" id="cm-attacks" placeholder="Garras 50% (1D6+DX)"></label>
         <label>Armadura <input type="text" id="cm-armor" placeholder="2 pontos"></label>
