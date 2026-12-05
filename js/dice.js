@@ -95,7 +95,7 @@ window.CoCDice = {
       if (diceMatch) {
         const cnt = Math.min(20, parseInt(diceMatch[1], 10));
         const sides = Math.min(1000, parseInt(diceMatch[2], 10));
-        const res = CoCUtils.rollDice(cnt, sides);
+        const res = CoCUtils.rollDiceDetailed(cnt, sides);
         total += sign * res.total;
         parts.push(`${sign < 0 ? "-" : ""}${cnt}D${sides}[${res.rolls.join(",")}]`);
       } else {
