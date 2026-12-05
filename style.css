@@ -1120,3 +1120,360 @@ textarea:focus {
     page-break-inside: avoid;
   }
 }
+
+/* ==================== TOASTS ==================== */
+.toast-container {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 9999;
+  max-width: 360px;
+}
+
+.toast {
+  background: #1c1916;
+  color: #f4efe4;
+  border-left: 4px solid var(--accent-gold);
+  padding: 0.7rem 1rem;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-size: 0.92rem;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast-success { border-left-color: #2f855a; }
+.toast-error { border-left-color: var(--accent-crimson); }
+
+/* ==================== BOTÕES DE ROLAGEM & DADOS d100 ==================== */
+.attr-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.roll-mini-btn {
+  background: transparent;
+  border: 1px solid var(--border-ink);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0.2rem 0.35rem;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.roll-mini-btn:hover {
+  background: var(--bg-paper-alt);
+  transform: scale(1.08);
+}
+
+.dice-modal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.dice-target-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.dice-result-card {
+  text-align: center;
+  padding: 1rem;
+  border-radius: 6px;
+  border: 2px solid var(--border-dark);
+  background: var(--bg-paper-alt);
+}
+
+.dice-result-card.tier-critical { border-color: #b7791f; background: rgba(183, 121, 31, 0.16); }
+.dice-result-card.tier-extreme { border-color: #276749; background: rgba(39, 103, 73, 0.15); }
+.dice-result-card.tier-hard { border-color: var(--accent-arkham); background: rgba(27, 67, 53, 0.12); }
+.dice-result-card.tier-regular { border-color: #2b6cb0; background: rgba(43, 108, 176, 0.1); }
+.dice-result-card.tier-fail { border-color: var(--ink-muted); background: rgba(90, 82, 72, 0.1); }
+.dice-result-card.tier-fumble { border-color: var(--accent-crimson); background: rgba(122, 28, 28, 0.16); }
+
+.dice-big-number {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 2.8rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.dice-tier-label {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.dice-meta-line {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin-top: 0.25rem;
+}
+
+.dice-marked-pill {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  background: var(--accent-arkham);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.dice-mod-bar,
+.dice-luck-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border-ink);
+}
+
+.dice-dmg-box {
+  padding: 0.65rem 0.85rem;
+  background: rgba(122, 28, 28, 0.1);
+  border: 1px solid var(--accent-crimson);
+  border-radius: 4px;
+  font-size: 1rem;
+}
+
+/* ==================== RASTREADOR DE SANIDADE & LOUCURA ==================== */
+.sanity-tracker-box {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.san-daily-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.san-phobias-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.phobia-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.phobia-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--bg-paper-alt);
+  border: 1px solid var(--border-ink);
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+.phobia-tag button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--accent-crimson);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ==================== COMBATE AVANÇADO & LOG DE ROLAGENS ==================== */
+.combatant-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-ink);
+  border-radius: 5px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.combatant-card.active-turn {
+  border: 2px solid var(--accent-gold);
+  background: rgba(140, 107, 40, 0.1);
+}
+
+.combatant-head,
+.combatant-stats-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.combatant-stats-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.mini-num-input {
+  width: 52px !important;
+  padding: 0.2rem 0.35rem !important;
+  text-align: center;
+  font-weight: 700;
+}
+
+.combat-conditions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.cond-pill {
+  font-size: 0.74rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-ink);
+  background: var(--bg-paper);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.cond-pill.active {
+  background: var(--accent-crimson);
+  border-color: var(--accent-crimson);
+  color: #fff;
+  font-weight: 700;
+}
+
+.roll-log-row.tier-critical { border-left: 4px solid #b7791f; }
+.roll-log-row.tier-extreme,
+.roll-log-row.tier-hard,
+.roll-log-row.tier-regular { border-left: 4px solid var(--accent-arkham); }
+.roll-log-row.tier-fumble { border-left: 4px solid var(--accent-crimson); }
+
+/* ==================== RESPONSIVIDADE MOBILE & TABLET ==================== */
+@media (max-width: 900px) {
+  .topbar {
+    padding: 0.65rem 1rem;
+  }
+
+  .container {
+    padding: 1rem 0.75rem;
+  }
+
+  .two-col,
+  .derived-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .attr-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .main-nav {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 0.25rem;
+  }
+
+  .nav-btn {
+    white-space: nowrap;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .sheet-paper {
+    padding: 1rem 0.85rem;
+  }
+
+  .sheet-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .stab {
+    white-space: nowrap;
+  }
+
+  .weapons-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-box {
+    width: 95vw;
+    max-height: 90vh;
+    padding: 1rem;
+  }
+
+  .toast-container {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    max-width: none;
+  }
+}
+
+/* ==================== CORREÇÃO NOMES DE PERÍCIAS NO MOBILE ==================== */
+@media (max-width: 768px) {
+  .skills-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skill-row {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .skill-name-wrap {
+    flex: 1 1 180px;
+    align-items: flex-start;
+  }
+
+  .skill-name-wrap input[type="checkbox"] {
+    margin-top: 0.2rem;
+    flex-shrink: 0;
+  }
+
+  .skill-name-wrap span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    line-height: 1.28;
+    word-break: break-word;
+  }
+
+  .skill-vals {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
