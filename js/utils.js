@@ -19,6 +19,10 @@ window.CoCUtils = {
   },
 
   rollDice(count, sides) {
+    return this.rollDiceDetailed(count, sides).total;
+  },
+
+  rollDiceDetailed(count, sides) {
     let total = 0;
     const rolls = [];
     for (let i = 0; i < count; i++) {
