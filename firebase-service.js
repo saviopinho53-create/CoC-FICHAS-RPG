@@ -18,6 +18,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   deleteDoc,
   collection,
   query,
@@ -72,24 +73,66 @@ window.FirebaseService = {
   },
 
   async loadUserData(uid) {
-    const ref = doc(db, "users", uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const data = snap.data();
-      App.state.investigators = data.investigators || [];
-      App.state.customMonsters = data.customMonsters || [];
+    const metaRef = doc(db, "users", uid);
+    const invColRef = collection(db, "users", uid, "investigators");
+
+    const [metaSnap, invSnap] = await Promise.all([getDoc(metaRef), getDocs(invColRef)]);
+    const metaData = metaSnap.exists() ? metaSnap.data() : {};
+
+    let cloudInvestigators = [];
+    invSnap.forEach((d) => cloudInvestigators.push(d.data()));
+
+    // Migração automática transparente do formato legado (array único em users/{uid})
+    if (cloudInvestigators.length === 0 && Array.isArray(metaData.investigators) && metaData.investigators.length > 0) {
+      cloudInvestigators = metaData.investigators;
+      await Promise.all(
+        cloudInvestigators.map((inv) =>
+          setDoc(doc(db, "users", uid, "investigators", inv.id), inv, { merge: true })
+        )
+      );
+    }
+
+    if (cloudInvestigators.length > 0 || metaSnap.exists()) {
+      // Mescla com fichas locais criadas offline que ainda não estão na nuvem
+      const localOnly = (App.state.investigators || []).filter(
+        (loc) => !cloudInvestigators.some((c) => c.id === loc.id)
+      );
+      if (localOnly.length > 0) {
+        await Promise.all(
+          localOnly.map((inv) =>
+            setDoc(doc(db, "users", uid, "investigators", inv.id), inv, { merge: true })
+          )
+        );
+      }
+
+      App.state.investigators = [...localOnly, ...cloudInvestigators];
+      App.state.customMonsters = metaData.customMonsters || App.state.customMonsters || [];
       App.saveState(true);
       App.renderInvestigatorList();
       App.renderBestiary();
-    } else if (App.state.investigators.length > 0) {
-      await this.saveUserData(uid, {
-        investigators: App.state.investigators,
-        customMonsters: App.state.customMonsters
-      });
+    } else if (App.state.investigators.length > 0 || App.state.customMonsters.length > 0) {
+      await Promise.all([
+        ...App.state.investigators.map((inv) => this.saveInvestigator(uid, inv)),
+        this.saveUserMeta(uid, { customMonsters: App.state.customMonsters })
+      ]);
     }
   },
 
-  async saveUserData(uid, payload) {
+  async saveInvestigator(uid, investigator) {
+    if (!uid || !investigator?.id) return;
+    const ref = doc(db, "users", uid, "investigators", investigator.id);
+    await setDoc(ref, {
+      ...investigator,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+  },
+
+  async deleteInvestigator(uid, investigatorId) {
+    if (!uid || !investigatorId) return;
+    await deleteDoc(doc(db, "users", uid, "investigators", investigatorId));
+  },
+
+  async saveUserMeta(uid, payload) {
     const ref = doc(db, "users", uid);
     await setDoc(ref, {
       ...payload,
@@ -103,9 +146,7 @@ window.FirebaseService = {
     unsubscribeCampaigns = onSnapshot(q, (snapshot) => {
       const list = [];
       snapshot.forEach((docSnap) => list.push(docSnap.data()));
-      App.state.campaigns = list;
-      App.saveState(true);
-      App.renderCampaignList();
+      App.onCampaignsSnapshot(list);
     });
   },
 
@@ -129,7 +170,8 @@ window.FirebaseService = {
 
     const camp = snap.data();
     const memberUids = Array.from(new Set([...(camp.memberUids || []), user.uid]));
-    const roster = (camp.roster || []).filter(r => r.ownerUid !== user.uid);
+    // Permite múltiplos investigadores por jogador; atualiza apenas se o mesmo investigadorId já estiver na mesa
+    const roster = (camp.roster || []).filter((r) => r.investigatorId !== investigator.id);
     roster.push({
       investigatorId: investigator.id,
       ownerUid: user.uid,
@@ -146,7 +188,7 @@ window.FirebaseService = {
     if (!snap.exists()) return;
 
     const camp = snap.data();
-    const roster = (camp.roster || []).map(r => {
+    const roster = (camp.roster || []).map((r) => {
       if (r.ownerUid === ownerUid && r.investigatorId === investigator.id) {
         return { ...r, snapshot: investigator };
       }
