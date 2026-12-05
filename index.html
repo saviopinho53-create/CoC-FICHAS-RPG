@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#0e0d0b">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,6 +33,7 @@
     </nav>
 
     <div class="topbar-actions">
+      <button class="btn btn-sm btn-primary" onclick="CoCDice.openFreeRollModal()" title="Rolador d100 Rápido">🎲 d100</button>
       <span id="storage-badge" class="badge">Modo Offline</span>
       <button id="auth-btn" class="btn btn-sm btn-secondary" onclick="App.openAuthModal()">Entrar / Conta</button>
     </div>
@@ -177,7 +181,7 @@
             </div>
 
             <div class="derived-card">
-              <h4>Sanidade (SAN)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center;"><h4>Sanidade (SAN)</h4><button type="button" class="roll-mini-btn no-print" title="Rolar Teste de Sanidade" onclick="CoCDice.openRoller({ label: 'Sanidade (SAN)', target: App.getCurrentInvestigator()?.sanCurrent ?? 50, kind: 'san' })">🎲</button></div>
               <div class="derived-controls">
                 <label>Atual <input type="text" inputmode="numeric" id="f-san-cur" oninput="App.handleSheetNumInput('sanCurrent', this, 0, 0, 99)"></label>
                 <label>Inicial <input type="text" id="f-san-start" readonly></label>
@@ -187,6 +191,7 @@
                 <label><input type="checkbox" id="f-temp-insane" onchange="App.updateSheetField('tempInsane', this.checked)"> Insanidade Temp.</label>
                 <label><input type="checkbox" id="f-indef-insane" onchange="App.updateSheetField('indefInsane', this.checked)"> Insanidade Indef.</label>
               </div>
+              <div id="sanity-tracker-box" class="sanity-tracker-box"></div>
             </div>
 
             <div class="derived-card">
@@ -199,7 +204,7 @@
             </div>
 
             <div class="derived-card">
-              <h4>Sorte &amp; Movimento</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center;"><h4>Sorte &amp; Movimento</h4><button type="button" class="roll-mini-btn no-print" title="Rolar Teste de Sorte" onclick="CoCDice.openRoller({ label: 'Sorte', target: App.getCurrentInvestigator()?.luck ?? 50, kind: 'luck' })">🎲</button></div>
               <div class="derived-controls">
                 <label>Sorte <input type="text" inputmode="numeric" id="f-luck" oninput="App.handleSheetNumInput('luck', this, 0, 0, 99)"></label>
                 <label>Taxa MOV <input type="text" inputmode="numeric" id="f-mov" oninput="App.handleSheetNumInput('mov', this, 1, 0, 50)"></label>
@@ -393,7 +398,18 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/dice.js"></script>
+  <script src="js/wizard.js"></script>
+  <script src="js/sheet.js"></script>
+  <script src="js/bestiary-mythos.js"></script>
+  <script src="js/campaigns.js"></script>
+  <script src="js/app.js"></script>
   <script type="module" src="firebase-service.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>
